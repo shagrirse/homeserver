@@ -177,8 +177,8 @@ ssh ubuntu@<address>
 
 ## Joining the cluster
 
-1. The server must already run with its agent token and tailnet node address,
-   see [Server networking](provision-node.md#server-networking).
+1. The server must already run with its tailnet node address, see
+   [Server networking](provision-node.md#server-networking).
 2. Add `worker1` under `k3s_agent` in `provision/inventory.yml`, as in
    `provision/inventory.example.yml`, with its reserved LAN address.
 3. Create a Tailscale auth key and put it in the secrets file with

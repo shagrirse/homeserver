@@ -5,6 +5,26 @@
 - name: Check the secrets and Tailscale addresses
   ansible.builtin.import_tasks: checks.yml
 
+# Agents pin the cluster CA by its hash, as k3s's secure token format does.
+# k3s hashes the file as is only while it holds a single certificate; after a
+# CA rotation to a bundle the hash no longer matches and agents refuse to join.
+- name: Read the cluster CA hash
+  ansible.builtin.stat:
+    path: /var/lib/rancher/k3s/server/tls/server-ca.crt
+    checksum_algorithm: sha256
+  delegate_to: "{{ groups['k3s_server'] | first }}"
+  register: k3s_server_ca
+  when: k3s_role == 'agent'
+
+- name: Require the cluster CA on the server
+  ansible.builtin.assert:
+    that: k3s_server_ca.stat.exists
+    fail_msg: The server has no cluster CA yet. Provision the server before any agent.
+    quiet: true
+  when:
+    - k3s_role == 'agent'
+    - not ansible_check_mode
+
 # The Ubuntu raspi kernel enables the memory controller by default; k3s
 # refuses to start without it.
 - name: Read the enabled cgroup controllers
@@ -42,7 +62,7 @@
     owner: root
     group: root
     mode: "0600"
-  # The file holds the agent token.
+  # On agents the file holds the bootstrap token.
   diff: false
   notify: Restart k3s
 
@@ -125,3 +145,31 @@
   retries: 20
   delay: 10
   changed_when: false
+
+# Agents join with a bootstrap token, which joins agents only and is kept as a
+# Secret in the datastore. It never expires, so an agent can still
+# authenticate when it restarts. The list shows token IDs only.
+- name: List the bootstrap tokens
+  ansible.builtin.command: k3s token list
+  register: k3s_token_list
+  changed_when: false
+  failed_when: k3s_token_list.rc != 0 and not ansible_check_mode
+  check_mode: false
+  when: k3s_role == 'server'
+
+- name: Create the agent bootstrap token
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - token
+      - create
+      - --ttl
+      - "0"
+      - --description
+      - Joins homeserver agents
+      - "{{ k3s_agent_join_token }}"
+  changed_when: true
+  no_log: true
+  when:
+    - k3s_role == 'server'
+    - k3s_token_list.stdout is not search('(?m)^' ~ (k3s_agent_join_token.split('.') | first) ~ '[^a-z0-9]')

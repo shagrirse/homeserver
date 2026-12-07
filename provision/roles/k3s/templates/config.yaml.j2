@@ -1,9 +1,9 @@
 # Managed by Ansible.
 {% if k3s_role == 'agent' %}
 server: https://{{ k3s_server_ip }}:6443
-# The agent token joins agents only; it cannot read the server's bootstrap
-# data.
-token: {{ k3s_agent_token }}
+# The bootstrap token joins agents only. The CA hash in front of it pins the
+# cluster CA; a dry run on a fresh cluster has no CA yet.
+token: {{ ('K10' ~ k3s_server_ca.stat.checksum ~ '::') if k3s_server_ca.stat.exists else '' }}{{ k3s_agent_join_token }}
 {% endif %}
 # Node and pod traffic between nodes runs over the tailnet, which ufw
 # already allows.
@@ -34,9 +34,6 @@ kubelet-arg:
 write-kubeconfig-mode: "0600"
 secrets-encryption: true
 default-local-storage-path: {{ k3s_storage_path }}
-# Joins agents without handing them the server token, which can read the
-# cluster's bootstrap data, CA keys included.
-agent-token: {{ k3s_agent_token }}
 # Traefik is installed and upgraded through Flux instead of the k3s bundle.
 disable:
   - traefik
