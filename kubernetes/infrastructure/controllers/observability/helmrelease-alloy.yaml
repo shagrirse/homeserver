@@ -30,6 +30,12 @@ spec:
           memory: 64Mi
     controller:
       type: daemonset
+      # Alloy runs on every node, the opt-in apps worker included.
+      tolerations:
+        - key: homeserver/pool
+          operator: Equal
+          value: apps
+          effect: NoSchedule
       volumes:
         extra:
           - name: varlogpods
@@ -48,6 +54,11 @@ spec:
             hostPath:
               path: /
     alloy:
+      # Every pod discovers every node and every monitor target. The pods
+      # form one cluster, and components with a clustering block split
+      # their targets between the pods so each is scraped once.
+      clustering:
+        enabled: true
       mounts:
         extra:
           - name: varlogpods
@@ -98,16 +109,25 @@ spec:
           // PodMonitor CRDs. These components discover and scrape the targets
           // themselves, honouring each monitor's own interval.
           prometheus.operator.servicemonitors "servicemonitors" {
+            clustering {
+              enabled = true
+            }
+
             forward_to = [prometheus.remote_write.victoriametrics.receiver]
           }
 
           prometheus.operator.podmonitors "podmonitors" {
+            clustering {
+              enabled = true
+            }
+
             forward_to = [prometheus.remote_write.victoriametrics.receiver]
           }
 
           // Host metrics from the embedded unix exporter, read through the
           // read-only host mounts. Network metrics come from the pod's own
-          // network namespace.
+          // network namespace. Each pod reads its own host, so this scrape
+          // stays out of clustering.
           prometheus.exporter.unix "node" {
             procfs_path = "/host/proc"
             sysfs_path  = "/host/sys"
@@ -140,6 +160,9 @@ spec:
 
           prometheus.scrape "kubelet" {
             job_name = "kubelet"
+            clustering {
+              enabled = true
+            }
             scrape_interval = "30s"
             targets = discovery.relabel.nodes.output
             scheme = "https"
@@ -152,6 +175,9 @@ spec:
 
           prometheus.scrape "cadvisor" {
             job_name = "cadvisor"
+            clustering {
+              enabled = true
+            }
             scrape_interval = "30s"
             targets = discovery.relabel.nodes.output
             scheme = "https"
@@ -207,6 +233,9 @@ spec:
 
           prometheus.scrape "flux" {
             job_name = "flux"
+            clustering {
+              enabled = true
+            }
             scrape_interval = "30s"
             targets = discovery.relabel.flux.output
             forward_to = [prometheus.remote_write.victoriametrics.receiver]
