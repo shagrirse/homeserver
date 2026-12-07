@@ -1,6 +1,6 @@
 # Managed by Ansible.
 {% if k3s_role == 'agent' %}
-server: https://{{ k3s_api_host }}:6443
+server: https://{{ k3s_server_ip }}:6443
 # The agent token joins agents only; it cannot read the server's bootstrap
 # data.
 token: {{ k3s_agent_token }}

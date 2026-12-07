@@ -26,7 +26,10 @@ k3s_kube_reserved_memory: 768Mi
 k3s_eviction_hard: "memory.available<256Mi,nodefs.available<10%,nodefs.inodesFree<5%,imagefs.available<15%,imagefs.inodesFree<5%"
 # Nodes register with their Tailscale address and run flannel over the
 # tailnet, so node and pod traffic between nodes needs no LAN firewall rules.
-k3s_node_ip: "{{ ansible_facts['tailscale0']['ipv4']['address'] | default('') }}"
+k3s_node_ip: "{{ k3s_tailscale_self.stdout | default('') | trim }}"
+# Agents join the server at its Tailscale address; the server certificate
+# covers its node address.
+k3s_server_ip: "{{ k3s_tailscale_server.stdout | default('') | trim }}"
 k3s_flannel_iface: tailscale0
 # ServiceLB runs only on nodes with the enablelb label, which keeps DNS and
 # ingress ports on the server. Agents form the opt-in apps pool: workloads

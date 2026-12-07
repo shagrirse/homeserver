@@ -8,12 +8,17 @@
       provision/secrets.sops.yaml, see provision/secrets.example.yaml.
     quiet: true
 
-- name: Require the server address on agents
+- name: Require the server's address on agents
   ansible.builtin.assert:
-    that: k3s_api_host is defined
-    fail_msg: k3s_api_host is missing; agents join the server at that name.
+    that: k3s_server_ip | length > 0
+    fail_msg: >-
+      The server's Tailscale address is unknown. Check that the server is on
+      the tailnet under its tailscale_hostname and that `tailscale ip -4
+      <name>` answers on this node.
     quiet: true
-  when: k3s_role == 'agent'
+  when:
+    - k3s_role == 'agent'
+    - not ansible_check_mode
 
 # A dry run on a fresh node has not joined the tailnet yet.
 - name: Require a Tailscale address for the node

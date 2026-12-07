@@ -5,8 +5,9 @@ all:
   children:
     homeserver:
       vars:
-        # The server's Tailscale name: kubectl uses it from your workstation
-        # and agents join the cluster at it.
+        # The server's Tailscale name, which kubectl uses from your
+        # workstation. Agents join at the server's Tailscale address, read
+        # with the Tailscale CLI.
         k3s_api_host: homeserver.example.ts.net
       children:
         k3s_server:
