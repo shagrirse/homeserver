@@ -10,7 +10,7 @@ decision record.
 
 | Component | Release | Source | Notes |
 | --- | --- | --- | --- |
-| Grafana Alloy | `alloy` | Grafana chart, OCI | One DaemonSet: ServiceMonitor/PodMonitor discovery, node, kubelet and cAdvisor scrapes, pod log tails |
+| Grafana Alloy | `alloy` | Grafana chart, OCI | One clustered DaemonSet on every node: ServiceMonitor/PodMonitor discovery, node, kubelet and cAdvisor scrapes, pod log tails |
 | VictoriaMetrics | `victoria-metrics` | victoria-metrics-single chart, OCI | Single node, 30d retention, 20 Gi PVC |
 | VictoriaLogs | `victoria-logs` | victoria-logs-single chart, OCI | Single node, 14d retention, 10 Gi PVC, Loki protocol ingest on port 9428 |
 | kube-state-metrics | `kube-state-metrics` | prometheus-community chart, classic Helm repo | Its chart has no OCI release |
@@ -19,6 +19,11 @@ decision record.
 - Alloy's config lives in the `alloy` HelmRelease values. Apps self-declare
   scrape endpoints with ServiceMonitor and PodMonitor CRDs (installed from
   the prometheus-operator repo by `kubernetes/cluster/infrastructure.yaml`).
+- The Alloy pods form one cluster. Every pod discovers every node and
+  monitor target, and the kubelet, cAdvisor, Flux and monitor scrapes split
+  their targets between the pods so each is scraped once. Host metrics and
+  pod log tails stay with the pod on that node. Alloy tolerates the apps
+  worker's `homeserver/pool` taint.
 - Node metrics come from Alloy's embedded unix exporter, which reads the
   node's `/proc`, `/sys` and root filesystem through read-only host mounts, so
   CPU, memory, disks and temperature describe the node. Network interface
