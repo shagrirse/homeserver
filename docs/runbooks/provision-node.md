@@ -23,7 +23,7 @@ server gets k3s and Flux; then agents join it.
 | `storage_tuning` | `raspberry_pi` | `noatime` root, zram swap, journal kept in RAM, TRIM on USB SSDs |
 | `tailscale` | all | Installs Tailscale, joins the tailnet, keeps the node off tailnet DNS |
 | `hardening` | all | Key-only SSH, ufw deny-by-default (SSH from the LAN, everything on `tailscale0`) |
-| `k3s` | all | Checks memory cgroups, memory reserved for the host, node address and flannel on `tailscale0`, k3s waits for tailscaled at boot. Server: k3s without Traefik, volumes under `/srv/k8s`, ServiceLB label. Agents: join with the server token read from the server, `homeserver/pool=apps` label and taint |
+| `k3s` | all | Checks memory cgroups, memory reserved for the host, node address and flannel on `tailscale0`, k3s waits for tailscaled at boot. Server: k3s without Traefik, volumes under `/srv/k8s`, the agent bootstrap token, ServiceLB label. Agents: join with the bootstrap token pinned to the cluster CA, `homeserver/pool=apps` label and taint |
 | `flux` | `k3s_server` | The cluster age key and the deploy key as Secrets, the Flux Operator, and the `FluxInstance` from git on first install, see [maintain-flux.md](maintain-flux.md) |
 
 No ports are opened to the internet. Public apps go out through a Cloudflare
@@ -60,7 +60,9 @@ needs a new key, see [Rebuild the node](#rebuild-the-node). After the node
 joins, disable key expiry for it in the admin console, otherwise it drops off
 the tailnet after about 180 days. The age keys, including the cluster key
 in `flux_age_key`, and the deploy key in `flux_deploy_key` are described in
-[secrets.md](secrets.md).
+[secrets.md](secrets.md). `k3s_agent_join_token` is the k3s bootstrap token
+agents join with; it joins agents only, and the server creates it if it is
+missing. Generate it as in `provision/secrets.example.yaml`.
 
 Before the first run, add the SSH rule from
 [ADR 0007](../adr/0007-tailscale-ssh.md) to the tailnet policy. Once the node
@@ -143,6 +145,8 @@ machine to Tailscale and to SSH:
 6. Run the steps above and verify the node and Flux report `Ready`.
 7. Disable key expiry for the new machine in the Tailscale admin console. It is
    a new identity, so the setting from the old machine does not carry over.
+8. Provision every agent again with `just provision --limit k3s_agent`. The
+   rebuilt server has a new cluster CA, and agents pin its hash.
 
 ## Moving to an SSD
 

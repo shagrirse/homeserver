@@ -39,13 +39,18 @@ DNS, ingress, Flux or observability, and the desktop stays out of this repo.
   `svccontroller.k3s.cattle.io/enablelb=true`, which is the Pi, so DNS and
   ingress ports are bound only on the Pi, the node tailnet DNS and the
   wildcard record point to.
-- Agents join with the server token, which Ansible reads from the server
-  when it provisions an agent, so it is never kept in git. k3s's separate
-  agent token (`agent-token`) cannot be added to this server: with the
-  embedded SQLite datastore, k3s saves its bootstrap data only when the
-  cluster is created. Setting the agent token later rewrites the server's
-  credentials file, which then no longer matches the datastore, and k3s
-  refuses to start on its next restart.
+- Agents join with a k3s bootstrap token, which joins agents only, pinned
+  to the cluster CA's hash. The token is in the encrypted secrets file, and
+  the server creates it without expiry when it is missing, so a rebuilt
+  server gets the same token. The server token stays on the server: it
+  grants full administrator access, including the bootstrap data with the
+  secrets-encryption key.
+- k3s's static agent token (`agent-token`) is not used. The k3s docs say it
+  can be set after the cluster has started, but on k3s v1.36.6 adding it to
+  this cluster rewrites the server's credentials file, which then no longer
+  matches the copy in the datastore, and k3s refuses to start on its next
+  restart ([#55](https://github.com/shagrirse/homeserver/issues/55),
+  [k3s-io/k3s#14983](https://github.com/k3s-io/k3s/issues/14983)).
 - Alloy tolerates the taint and runs clustered, so each scrape target is
   collected once across its pods. Ownership is spread by hash, not by node,
   so the worker's pod can own targets on the Pi. While the worker is down,
@@ -64,10 +69,11 @@ DNS, ingress, Flux or observability, and the desktop stays out of this repo.
 - **Platform services pinned to the Pi by node selectors:** every existing
   and future platform manifest would need one, and a missed one drifts onto
   a node that reboots with the desktop.
-- **A dedicated agent token:** keeps the server token, which can read the
-  cluster's bootstrap data with its CA keys, off agents. It needs a cluster
-  rebuilt with the agent token set from the start, or embedded etcd as the
-  datastore, which costs the Pi memory and steady disk writes.
+- **The server token on agents:** nothing to create or store, but whoever
+  controls a worker gets full administrator access to the cluster, and with
+  it the Flux age key that decrypts every secret in the repo.
+- **k3s's static agent token:** cannot be added to the existing cluster, see
+  above; it needs a cluster rebuilt with it set from the start.
 
 ## Consequences
 
@@ -75,8 +81,8 @@ DNS, ingress, Flux or observability, and the desktop stays out of this repo.
   orders after `tailscaled` and restarts until Tailscale is up, so a
   Tailscale failure at boot keeps the node's k3s down, including the
   public site on the Pi.
-- Each agent holds the server token, so whoever controls a worker can read
-  the cluster's bootstrap data, CA keys included, from the server.
+- A rebuilt server has a new cluster CA, so every agent is provisioned
+  again afterwards to pin its hash.
 - The worker goes `NotReady` while the desktop reboots. That is expected and
   does not page; SLOs and alerts stay as in
   [0011](0011-slo-targets.md) and [0013](0013-alerting.md).

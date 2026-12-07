@@ -18,6 +18,7 @@ Rotate first, before cleaning anything up.
 | Tailscale auth key, OAuth client or API credentials | Revoke in the Tailscale admin console, create new ones, update the repo secrets and any `*.sops.yaml` that holds them |
 | Cluster age key | [Cluster key](secrets.md#cluster-key) procedure; `sops updatekeys` on every `kubernetes/**/*.sops.yaml` re-encrypts to the new recipient set |
 | Personal age key | [Personal key](secrets.md#personal-key) procedure; `sops updatekeys` on every `*.sops.yaml`, then rotate every secret the old key could read, since old ciphertext stays in history |
+| k3s agent bootstrap token | `sudo k3s token delete <id>` on the server, put a new token in `provision/secrets.sops.yaml`, then provision the server and every agent |
 | Any other credential | Revoke at the provider and issue a new one |
 
 A redaction value cannot be rotated. Assess the exposure instead: where it

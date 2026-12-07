@@ -1,4 +1,14 @@
 ---
+# A failed assert prints its expression and message, never the token.
+- name: Require the agent bootstrap token
+  ansible.builtin.assert:
+    that: k3s_agent_join_token is defined and k3s_agent_join_token is match('^[a-z0-9]{6}[.][a-z0-9]{16}$')
+    fail_msg: >-
+      k3s_agent_join_token is missing or not a bootstrap token of the form
+      <6 of [a-z0-9]>.<16 of [a-z0-9]>. Add it to provision/secrets.sops.yaml,
+      see provision/secrets.example.yaml.
+    quiet: true
+
 - name: Require the server's address on agents
   ansible.builtin.assert:
     that: k3s_server_ip | length > 0

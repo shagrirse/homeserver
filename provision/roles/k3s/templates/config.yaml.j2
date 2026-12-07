@@ -1,7 +1,9 @@
 # Managed by Ansible.
 {% if k3s_role == 'agent' %}
 server: https://{{ k3s_server_ip }}:6443
-token: {{ k3s_server_token.content | b64decode | trim }}
+# The bootstrap token joins agents only. The CA hash in front of it pins the
+# cluster CA; a dry run on a fresh cluster has no CA yet.
+token: {{ ('K10' ~ k3s_server_ca.stat.checksum ~ '::') if k3s_server_ca.stat.exists else '' }}{{ k3s_agent_join_token }}
 {% endif %}
 # Node and pod traffic between nodes runs over the tailnet, which ufw
 # already allows.
