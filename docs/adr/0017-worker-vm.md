@@ -43,7 +43,10 @@ DNS, ingress, Flux or observability, and the desktop stays out of this repo.
   its holder read the cluster's bootstrap data, CA keys included, from the
   server; the agent token only joins agents.
 - Alloy tolerates the taint and runs clustered, so each scrape target is
-  collected once across its pods.
+  collected once across its pods. Ownership is spread by hash, not by node,
+  so the worker's pod can own targets on the Pi. While the worker is down,
+  those targets go unscraped until its peer leaves the cluster and the Pi's
+  pod takes them over.
 
 ## Alternatives considered
 
