@@ -81,6 +81,9 @@ DNS, ingress, Flux or observability, and the desktop stays out of this repo.
   orders after `tailscaled` and restarts until Tailscale is up, so a
   Tailscale failure at boot keeps the node's k3s down, including the
   public site on the Pi.
+- Whoever holds the bootstrap token, so whoever controls a worker, can
+  register another node without the taint. Pods without a node selector
+  could then be scheduled there, with the Secrets they mount.
 - A rebuilt server has a new cluster CA, so every agent is provisioned
   again afterwards to pin its hash.
 - The worker goes `NotReady` while the desktop reboots. That is expected and

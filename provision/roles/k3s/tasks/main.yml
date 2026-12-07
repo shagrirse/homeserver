@@ -6,7 +6,8 @@
   ansible.builtin.import_tasks: checks.yml
 
 # Agents pin the cluster CA by its hash, as k3s's secure token format does.
-# The hash is of the CA bundle the server serves at /cacerts.
+# k3s hashes the file as is only while it holds a single certificate; after a
+# CA rotation to a bundle the hash no longer matches and agents refuse to join.
 - name: Read the cluster CA hash
   ansible.builtin.stat:
     path: /var/lib/rancher/k3s/server/tls/server-ca.crt
@@ -147,14 +148,13 @@
 
 # Agents join with a bootstrap token, which joins agents only and is kept as a
 # Secret in the datastore. It never expires, so an agent can still
-# authenticate when it restarts. The list can hold token secrets.
+# authenticate when it restarts. The list shows token IDs only.
 - name: List the bootstrap tokens
   ansible.builtin.command: k3s token list
   register: k3s_token_list
   changed_when: false
   failed_when: k3s_token_list.rc != 0 and not ansible_check_mode
   check_mode: false
-  no_log: true
   when: k3s_role == 'server'
 
 - name: Create the agent bootstrap token
