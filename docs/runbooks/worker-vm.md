@@ -46,29 +46,68 @@ Inside the VM everything is provisioned like the Pi, see
 
 5. Create the bridge `br0` on the Ethernet port, so the VM is a normal machine
    on the LAN. Wi-Fi cannot be bridged, so the host must be wired. The bridge
-   takes over the port's MAC address, so a DHCP reservation for the host
-   keeps working:
+   is defined in netplan with the port's MAC address, so a DHCP reservation
+   for that MAC gives the host the same address. NetworkManager stores its
+   own profiles through netplan and drops a bridge's cloned MAC on the way,
+   which is why the bridge is not created with `nmcli`.
+
+   Find the wired device and its MAC (the one with `carrier` 1 has the
+   cable):
 
    ```sh
-   nmcli device status                       # note the Ethernet device, e.g. enp1s0
-   ETH=enp1s0
-   MAC=$(cat /sys/class/net/$ETH/address)
-   OLD=$(nmcli -g GENERAL.CONNECTION device show $ETH)
-   sudo nmcli connection add type bridge ifname br0 con-name br0 \
-     bridge.stp no ethernet.cloned-mac-address "$MAC"
-   sudo nmcli connection add type bridge-slave ifname $ETH master br0 con-name br0-port
-   if [ -n "$OLD" ]; then
-     sudo nmcli connection modify "$OLD" connection.autoconnect no
-     sudo nmcli connection down "$OLD"
-   fi
-   sudo nmcli connection up br0-port
-   sudo nmcli connection up br0
-   ip -br addr show br0                      # the host's address is now on br0
+   for i in /sys/class/net/en*; do echo "$(basename $i) $(cat $i/address) carrier=$(cat $i/carrier)"; done
    ```
 
-   Run this from a local session or over Wi-Fi or Tailscale: the wired
-   connection drops for a few seconds while `br0` takes over. `OLD` is empty
-   when the port never had a wired profile.
+   The installer may have written a profile for the port, often with DHCP
+   off. `sudo netplan get ethernets` shows it; if it defines the port, delete
+   its file under `/etc/netplan/` (a `90-NM-<uuid>.yaml` whose `uuid`
+   matches; it holds only that port). The Wi-Fi file holds the Wi-Fi
+   password, so keep it and do not paste it anywhere.
+
+   Write `/etc/netplan/60-br0.yaml`, with the device name for `<ETH>` and its
+   MAC for `<MAC>`:
+
+   ```yaml
+   network:
+     version: 2
+     ethernets:
+       <ETH>:
+         match:
+           macaddress: "<MAC>"
+         set-name: <ETH>
+         dhcp4: false
+         dhcp6: false
+     bridges:
+       br0:
+         interfaces: [<ETH>]
+         macaddress: "<MAC>"
+         dhcp4: true
+         parameters:
+           stp: false
+           forward-delay: 0
+   ```
+
+   ```sh
+   sudo chmod 600 /etc/netplan/60-br0.yaml
+   sudo netplan generate                     # no output means the file is valid
+   sudo netplan apply
+   ```
+
+   On Ubuntu Desktop, `netplan apply` reports
+   `systemd-networkd is not running` and falls back to restarting it. That is
+   expected: the stock `01-network-manager-all.yaml` gives every interface to
+   NetworkManager. Run this from a local session or over Wi-Fi or Tailscale,
+   since the wired connection drops while `br0` takes over. Then check:
+
+   ```sh
+   ip -br link show br0      # the port's MAC
+   ip -br addr show br0      # the reserved address
+   ip route | grep default   # the br0 route has a lower metric than Wi-Fi's
+   journalctl -u NetworkManager --since "-5 min" | grep -i conflict   # no output
+   ```
+
+   A `conflict detected` line means another device on the LAN already uses
+   that address; NetworkManager then installs no routes for `br0`.
 
 ## Picking the cores
 
