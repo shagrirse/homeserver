@@ -1,22 +1,30 @@
 # Provision the node
 
-Takes a freshly flashed Raspberry Pi 5 to a hardened single-node k3s host. The
-same procedure rebuilds a dead node and moves from microSD to an SSD.
+Takes a freshly flashed Raspberry Pi 5 to a hardened k3s server, and a fresh
+worker VM to a k3s agent joined to it. The same procedure rebuilds a dead node
+and moves the Pi from microSD to an SSD. Creating the worker VM on its host is
+in [worker-vm.md](worker-vm.md).
 
-This runbook ends at a `Ready` node with Flux syncing `main`. Restoring
+This runbook ends at `Ready` nodes with Flux syncing `main`. Restoring
 volumes into the cluster is outside its scope.
 
 ## What the playbook does
 
-| Role | Effect |
-| --- | --- |
-| `base` | Hostname, timezone, apt upgrade, automatic security updates, node resolves through its upstream servers with the resolved stub off (kernels need a manual reboot, see [kernel-updates.md](kernel-updates.md)) |
-| `rpi_eeprom` | Boot order NVMe, then USB, then SD |
-| `storage_tuning` | `noatime` root, zram swap, journal kept in RAM, TRIM on USB SSDs |
-| `tailscale` | Installs Tailscale, joins the tailnet, keeps the node off tailnet DNS |
-| `hardening` | Key-only SSH, ufw deny-by-default (SSH from the LAN, everything on `tailscale0`) |
-| `k3s` | Checks memory cgroups, k3s without Traefik, memory reserved for the host, volumes under `/srv/k8s` |
-| `flux` | The cluster age key and the deploy key as Secrets, the Flux Operator, and the `FluxInstance` from git on first install, see [maintain-flux.md](maintain-flux.md) |
+The inventory groups decide what each host gets: `k3s_server` holds the Pi,
+`k3s_agent` the worker VMs, both under `homeserver`, and `raspberry_pi` the
+hosts that get the Pi firmware and storage roles. The playbook runs three
+plays in order: every node gets the OS, Tailscale and hardening; then the
+server gets k3s and Flux; then agents join it.
+
+| Role | Hosts | Effect |
+| --- | --- | --- |
+| `base` | all | Hostname, timezone, apt upgrade, automatic security updates, node resolves through its upstream servers with the resolved stub off (kernels need a manual reboot, see [kernel-updates.md](kernel-updates.md)) |
+| `rpi_eeprom` | `raspberry_pi` | Boot order NVMe, then USB, then SD |
+| `storage_tuning` | `raspberry_pi` | `noatime` root, zram swap, journal kept in RAM, TRIM on USB SSDs |
+| `tailscale` | all | Installs Tailscale, joins the tailnet, keeps the node off tailnet DNS |
+| `hardening` | all | Key-only SSH, ufw deny-by-default (SSH from the LAN, everything on `tailscale0`) |
+| `k3s` | all | Checks memory cgroups, memory reserved for the host, node address and flannel on `tailscale0`, k3s waits for tailscaled at boot. Server: k3s without Traefik, volumes under `/srv/k8s`, the agent token, ServiceLB label. Agents: join with the agent token, `homeserver/pool=apps` label and taint |
+| `flux` | `k3s_server` | The cluster age key and the deploy key as Secrets, the Flux Operator, and the `FluxInstance` from git on first install, see [maintain-flux.md](maintain-flux.md) |
 
 No ports are opened to the internet. Public apps go out through a Cloudflare
 Tunnel and private apps over Tailscale.
@@ -38,8 +46,9 @@ pre-commit install --install-hooks   # commit and push hooks
 cp provision/inventory.example.yml provision/inventory.yml   # then edit
 ```
 
-The real inventory is gitignored. Create the encrypted secrets file from the
-shape in `provision/secrets.example.yaml`:
+The real inventory is gitignored and uses the groups shown in the example.
+Create the encrypted secrets file from the shape in
+`provision/secrets.example.yaml`:
 
 ```sh
 sops provision/secrets.sops.yaml
@@ -51,7 +60,8 @@ needs a new key, see [Rebuild the node](#rebuild-the-node). After the node
 joins, disable key expiry for it in the admin console, otherwise it drops off
 the tailnet after about 180 days. The age keys, including the cluster key
 in `flux_age_key`, and the deploy key in `flux_deploy_key` are described in
-[secrets.md](secrets.md).
+[secrets.md](secrets.md). `k3s_agent_token` joins agents only (generate it
+with `openssl rand -hex 32`); the server sets it as its agent token.
 
 Before the first run, add the SSH rule from
 [ADR 0007](../adr/0007-tailscale-ssh.md) to the tailnet policy. Once the node
@@ -76,10 +86,11 @@ reaches OpenSSH with your key.
 just provision-check   # dry run
 just provision         # apply; reboots the node when needed (twice for a kernel update)
 just kubeconfig        # writes ~/.kube/homeserver.yaml (0600), pointed at Tailscale
-kubectl --kubeconfig ~/.kube/homeserver.yaml get nodes
+kubectl --kubeconfig ~/.kube/homeserver.yaml get nodes -o wide
 ```
 
-The node should report `Ready`. Re-running `just provision` changes nothing
+Every node should report `Ready`, with a tailnet address as its
+`INTERNAL-IP`. Re-running `just provision` changes nothing
 when the node already matches.
 
 Run it from an up-to-date `main`: on a new node the `FluxInstance` is created
@@ -96,7 +107,28 @@ On a freshly flashed node the dry run reports the Tailscale install and
 service, the zram restart and the k3s service as ignored errors, because check
 mode only simulates the installs they depend on. The real run installs them.
 
+## Server networking
+
+The server's node address and flannel interface are its Tailscale address and
+`tailscale0`. Changing either, or adding the agent token, restarts k3s and
+the pod network on the Pi. Provision the server alone and check it before any
+agent joins:
+
+```sh
+just provision --limit pi
+ssh <pi> sudo reboot        # every pod restarts with the tailnet MTU
+kubectl get nodes -o wide   # pi Ready, INTERNAL-IP in 100.64.0.0/10
+kubectl get pods -A         # everything back to Running within a few minutes
+```
+
+Restarting k3s alone leaves running pods with the MTU of the old interface;
+the reboot recreates them with the smaller MTU that flannel over
+`tailscale0` needs.
+
 ## Rebuild the node
+
+These steps cover the Pi; rebuilding the worker VM is in
+[worker-vm.md](worker-vm.md#rebuilding-the-vm).
 
 Any fresh flash (a dead disk, a reinstall, or moving to an SSD) is a new
 machine to Tailscale and to SSH:

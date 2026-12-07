@@ -1,0 +1,33 @@
+---
+# Nodes resolve through their upstream servers, not tailnet DNS, so tailnet
+# names do not resolve on them. The Tailscale CLI reads addresses from the
+# netmap instead. Retried because tailscale0 can take a moment to get its
+# address after the reboot at the end of the first play. A dry run on a fresh
+# node has no tailscale binary yet (rc 2), so it stops at once.
+- name: Read the node's Tailscale address
+  ansible.builtin.command: tailscale ip -4
+  register: k3s_tailscale_self
+  until: k3s_tailscale_self.rc == 2 or (k3s_tailscale_self.rc == 0 and k3s_tailscale_self.stdout | length > 0)
+  retries: 12
+  delay: 5
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read the server's Tailscale address
+  vars:
+    k3s_server_host: "{{ groups['k3s_server'] | first }}"
+  ansible.builtin.command:
+    argv:
+      - tailscale
+      - ip
+      - -4
+      - "{{ hostvars[k3s_server_host].tailscale_hostname | default(k3s_server_host) }}"
+  register: k3s_tailscale_server
+  until: k3s_tailscale_server.rc == 2 or (k3s_tailscale_server.rc == 0 and k3s_tailscale_server.stdout | length > 0)
+  retries: 12
+  delay: 5
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: k3s_role == 'agent'

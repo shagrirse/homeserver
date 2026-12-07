@@ -1,9 +1,11 @@
 #cloud-config
-# First-boot config for the Ubuntu Server image. Copy to user-data on the
-# boot partition after flashing (or paste into Raspberry Pi Imager's custom
-# settings), replacing the placeholders. The same file is used when moving to
-# an SSD, so a rebuilt node comes up identically.
-# Match the host name in the inventory. Ansible owns the hostname and
+# First-boot config for the Ubuntu Server image, replacing the placeholders.
+# On the Pi: copy to user-data on the boot partition after flashing (or paste
+# into Raspberry Pi Imager's custom settings); the same file is used when
+# moving to an SSD, so a rebuilt node comes up identically. On a worker VM:
+# pass it to virt-install with --cloud-init user-data=, see
+# docs/runbooks/worker-vm.md.
+# Match the host name in the inventory (pi, worker1). Ansible owns the hostname and
 # /etc/hosts from its first run. user-data overrides cloud.cfg.d drop-ins, so
 # this must stay false or cloud-init rewrites /etc/hosts on every boot.
 hostname: pi
