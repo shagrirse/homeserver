@@ -25,8 +25,8 @@ require-inventory:
     @test -f provision/inventory.yml || { echo "provision/inventory.yml is missing; copy inventory.example.yml and fill it in" >&2; exit 1; }
 
 # Dry-run the node provisioning
-provision-check: require-inventory
-    cd provision && ansible-playbook playbooks/site.yml --check --diff
+provision-check *args: require-inventory
+    cd provision && ansible-playbook playbooks/site.yml --check --diff {{ args }}
 
 # Provision the node (idempotent)
 provision *args: require-inventory
