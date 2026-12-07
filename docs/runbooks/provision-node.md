@@ -23,7 +23,7 @@ server gets k3s and Flux; then agents join it.
 | `storage_tuning` | `raspberry_pi` | `noatime` root, zram swap, journal kept in RAM, TRIM on USB SSDs |
 | `tailscale` | all | Installs Tailscale, joins the tailnet, keeps the node off tailnet DNS |
 | `hardening` | all | Key-only SSH, ufw deny-by-default (SSH from the LAN, everything on `tailscale0`) |
-| `k3s` | all | Checks memory cgroups, memory reserved for the host, node address and flannel on `tailscale0`, k3s waits for tailscaled at boot. Server: k3s without Traefik, volumes under `/srv/k8s`, the agent token, ServiceLB label. Agents: join with the agent token, `homeserver/pool=apps` label and taint |
+| `k3s` | all | Checks memory cgroups, memory reserved for the host, node address and flannel on `tailscale0`, k3s waits for tailscaled at boot. Server: k3s without Traefik, volumes under `/srv/k8s`, ServiceLB label. Agents: join with the server token read from the server, `homeserver/pool=apps` label and taint |
 | `flux` | `k3s_server` | The cluster age key and the deploy key as Secrets, the Flux Operator, and the `FluxInstance` from git on first install, see [maintain-flux.md](maintain-flux.md) |
 
 No ports are opened to the internet. Public apps go out through a Cloudflare
@@ -60,8 +60,7 @@ needs a new key, see [Rebuild the node](#rebuild-the-node). After the node
 joins, disable key expiry for it in the admin console, otherwise it drops off
 the tailnet after about 180 days. The age keys, including the cluster key
 in `flux_age_key`, and the deploy key in `flux_deploy_key` are described in
-[secrets.md](secrets.md). `k3s_agent_token` joins agents only (generate it
-with `openssl rand -hex 32`); the server sets it as its agent token.
+[secrets.md](secrets.md).
 
 Before the first run, add the SSH rule from
 [ADR 0007](../adr/0007-tailscale-ssh.md) to the tailnet policy. Once the node
@@ -110,9 +109,8 @@ mode only simulates the installs they depend on. The real run installs them.
 ## Server networking
 
 The server's node address and flannel interface are its Tailscale address and
-`tailscale0`. Changing either, or adding the agent token, restarts k3s and
-the pod network on the Pi. Provision the server alone and check it before any
-agent joins:
+`tailscale0`. Changing either restarts k3s and the pod network on the Pi.
+Provision the server alone and check it before any agent joins:
 
 ```sh
 just provision --limit pi

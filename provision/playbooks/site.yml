@@ -3,9 +3,9 @@
 # as the k3s server, worker VMs as agents. Idempotent: safe to re-run, and the
 # same run rebuilds a replacement node.
 #
-# Play order matters: the server has its agent token and node address before
-# any agent joins, and the k3s plays gather facts after Tailscale is up, which
-# is where each node's address comes from.
+# Play order matters: the server has its node address and token before any
+# agent joins, and the k3s plays gather facts after Tailscale is up, which is
+# where each node's address comes from.
 - name: Prepare nodes
   hosts: homeserver
   pre_tasks:

@@ -1,13 +1,4 @@
 ---
-# A failed assert prints its expression and message, never the token.
-- name: Require the agent token
-  ansible.builtin.assert:
-    that: k3s_agent_token is defined and k3s_agent_token | length >= 32
-    fail_msg: >-
-      k3s_agent_token is missing or shorter than 32 characters. Add it to
-      provision/secrets.sops.yaml, see provision/secrets.example.yaml.
-    quiet: true
-
 - name: Require the server's address on agents
   ansible.builtin.assert:
     that: k3s_server_ip | length > 0

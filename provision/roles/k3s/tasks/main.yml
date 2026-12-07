@@ -5,6 +5,17 @@
 - name: Check the secrets and Tailscale addresses
   ansible.builtin.import_tasks: checks.yml
 
+# Agents join with the server token, read from the server on each run so it
+# is never kept in git. k3s's separate agent token cannot be added to this
+# server, see docs/adr/0017-worker-vm.md.
+- name: Read the server token
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/token
+  delegate_to: "{{ groups['k3s_server'] | first }}"
+  register: k3s_server_token
+  no_log: true
+  when: k3s_role == 'agent'
+
 # The Ubuntu raspi kernel enables the memory controller by default; k3s
 # refuses to start without it.
 - name: Read the enabled cgroup controllers
@@ -42,7 +53,7 @@
     owner: root
     group: root
     mode: "0600"
-  # The file holds the agent token.
+  # On agents the file holds the server token.
   diff: false
   notify: Restart k3s
 
