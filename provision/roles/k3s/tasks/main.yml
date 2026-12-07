@@ -1,11 +1,6 @@
 ---
-- name: Check the inventory, secrets and Tailscale address
+- name: Check the secrets and Tailscale address
   ansible.builtin.import_tasks: checks.yml
-
-# One reboot covers everything earlier roles queued (bootloader, fstab,
-# kernel upgrade).
-- name: Apply pending changes that need a reboot
-  ansible.builtin.meta: flush_handlers
 
 # The Ubuntu raspi kernel enables the memory controller by default; k3s
 # refuses to start without it.

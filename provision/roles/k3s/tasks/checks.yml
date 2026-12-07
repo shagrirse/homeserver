@@ -1,17 +1,4 @@
 ---
-# The inventory layout decides whether a host is the server or an agent, so
-# a host outside both groups would silently be treated as an agent.
-- name: Require one k3s group per host and a single server
-  ansible.builtin.assert:
-    that:
-      - (['k3s_server', 'k3s_agent'] | intersect(group_names) | length) == 1
-      - (groups['k3s_server'] | default([]) | length) == 1
-    fail_msg: >-
-      Each node must be in exactly one of k3s_server or k3s_agent, and
-      k3s_server must hold one host. See the groups in
-      provision/inventory.example.yml.
-    quiet: true
-
 # A failed assert prints its expression and message, never the token.
 - name: Require the agent token
   ansible.builtin.assert:

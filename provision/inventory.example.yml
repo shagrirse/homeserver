@@ -1,16 +1,34 @@
 # Copy to the real inventory file next to this one (gitignored) and fill it in.
 # 192.0.2.0/24 and example.com are documentation-only placeholders.
+# k3s_server holds the single k3s server; hosts in k3s_agent join it.
 all:
   children:
     homeserver:
+      vars:
+        # The server's Tailscale name: kubectl uses it from your workstation
+        # and agents join the cluster at it.
+        k3s_api_host: homeserver.example.ts.net
+      children:
+        k3s_server:
+          hosts:
+            pi:
+              ansible_host: 192.0.2.10
+              ansible_user: ubuntu
+              # Tailscale name the node registers under.
+              tailscale_hostname: homeserver
+              # Where SSH is reachable from on the LAN. Tailscale is always
+              # allowed.
+              hardening_ssh_allowed_cidrs:
+                - 192.0.2.0/24
+        k3s_agent:
+          hosts:
+            worker1:
+              ansible_host: 192.0.2.11
+              ansible_user: ubuntu
+              tailscale_hostname: homeserver-worker1
+              hardening_ssh_allowed_cidrs:
+                - 192.0.2.0/24
+    # Hosts that get the Raspberry Pi firmware and storage roles.
+    raspberry_pi:
       hosts:
         pi:
-          ansible_host: 192.0.2.10
-          ansible_user: ubuntu
-          # Tailscale name the node will register under, and the address
-          # kubectl uses from your workstation.
-          tailscale_hostname: homeserver
-          k3s_api_host: homeserver.example.ts.net
-          # Where SSH is reachable from on the LAN. Tailscale is always allowed.
-          hardening_ssh_allowed_cidrs:
-            - 192.0.2.0/24

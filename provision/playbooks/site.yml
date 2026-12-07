@@ -1,9 +1,28 @@
 ---
-# Tier 0: bring a freshly flashed Ubuntu Pi to a hardened k3s node.
-# Idempotent: safe to re-run, and the same run rebuilds a replacement node.
-- name: Provision homeserver node
+# Bring freshly installed Ubuntu nodes to hardened k3s nodes: the Raspberry Pi
+# as the k3s server, worker VMs as agents. Idempotent: safe to re-run, and the
+# same run rebuilds a replacement node.
+#
+# Play order matters: the server has its agent token and node address before
+# any agent joins, and the k3s plays gather facts after Tailscale is up, which
+# is where each node's address comes from.
+- name: Prepare nodes
   hosts: homeserver
   pre_tasks:
+    # Group membership decides each node's k3s role, and a host outside the
+    # k3s groups would skip k3s and Flux without an error.
+    - name: Require one k3s group per node and a single server
+      ansible.builtin.assert:
+        that:
+          - (['k3s_server', 'k3s_agent'] | intersect(group_names) | length) == 1
+          - (groups['k3s_server'] | default([]) | length) == 1
+        fail_msg: >-
+          Each node must be in exactly one of k3s_server or k3s_agent, and
+          k3s_server must hold one host. See the groups in
+          provision/inventory.example.yml.
+        quiet: true
+      tags: always
+
     - name: Load SOPS-encrypted secrets
       community.sops.load_vars:
         file: "{{ playbook_dir }}/../secrets.sops.yaml"
@@ -14,14 +33,26 @@
     - role: base
       tags: base
     - role: rpi_eeprom
+      when: "'raspberry_pi' in group_names"
       tags: eeprom
     - role: storage_tuning
+      when: "'raspberry_pi' in group_names"
       tags: storage
     - role: tailscale
       tags: tailscale
     - role: hardening
       tags: hardening
+
+- name: Run the k3s server and Flux
+  hosts: k3s_server
+  roles:
     - role: k3s
       tags: k3s
     - role: flux
       tags: flux
+
+- name: Join k3s agents
+  hosts: k3s_agent
+  roles:
+    - role: k3s
+      tags: k3s
