@@ -90,6 +90,19 @@ spec:
           memory: 192Mi
         limits:
           memory: 512Mi
+      # /-/ready answers once the first config has loaded and stays up after
+      # that, so it fails only when Alloy stops answering, as it can when a
+      # config reload hangs. Readiness alone would leave a hung pod running
+      # without shipping metrics or logs. /-/healthy is not used: it fails
+      # whenever one component is unhealthy, which a restart does not fix.
+      livenessProbe:
+        httpGet:
+          path: /-/ready
+          port: 12345
+        initialDelaySeconds: 60
+        periodSeconds: 30
+        timeoutSeconds: 5
+        failureThreshold: 4
       configMap:
         create: true
         content: |-
