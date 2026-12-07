@@ -15,7 +15,7 @@ spec:
         namespace: flux-system
   # Define liveness and readiness probes per the chart's values.
   values:
-    # Pin images by arm64-capable digest.
+    # Pin images by digest; a multi-arch index digest runs on either node.
     image:
       repository: IMAGE_REPO
       digest: sha256:REPLACE_ME
@@ -25,3 +25,11 @@ spec:
         memory: 64Mi
       limits:
         memory: 256Mi
+    # Runs on the apps worker (amd64). Remove both keys to run on the Pi.
+    nodeSelector:
+      homeserver/pool: apps
+    tolerations:
+      - key: homeserver/pool
+        operator: Equal
+        value: apps
+        effect: NoSchedule
