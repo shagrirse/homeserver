@@ -1,0 +1,37 @@
+---
+# The inventory layout decides whether a host is the server or an agent, so
+# a host outside both groups would silently be treated as an agent.
+- name: Require one k3s group per host and a single server
+  ansible.builtin.assert:
+    that:
+      - (['k3s_server', 'k3s_agent'] | intersect(group_names) | length) == 1
+      - (groups['k3s_server'] | default([]) | length) == 1
+    fail_msg: >-
+      Each node must be in exactly one of k3s_server or k3s_agent, and
+      k3s_server must hold one host. See the groups in
+      provision/inventory.example.yml.
+    quiet: true
+
+# A failed assert prints its expression and message, never the token.
+- name: Require the agent token
+  ansible.builtin.assert:
+    that: k3s_agent_token is defined and k3s_agent_token | length >= 32
+    fail_msg: >-
+      k3s_agent_token is missing or shorter than 32 characters. Add it to
+      provision/secrets.sops.yaml, see provision/secrets.example.yaml.
+    quiet: true
+
+- name: Require the server address on agents
+  ansible.builtin.assert:
+    that: k3s_api_host is defined
+    fail_msg: k3s_api_host is missing; agents join the server at that name.
+    quiet: true
+  when: k3s_role == 'agent'
+
+# A dry run on a fresh node has not joined the tailnet yet.
+- name: Require a Tailscale address for the node
+  ansible.builtin.assert:
+    that: k3s_node_ip | length > 0
+    fail_msg: tailscale0 has no IPv4 address; the tailscale role must run first.
+    quiet: true
+  when: not ansible_check_mode

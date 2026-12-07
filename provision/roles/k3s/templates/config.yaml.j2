@@ -1,25 +1,50 @@
 # Managed by Ansible.
-write-kubeconfig-mode: "0600"
-secrets-encryption: true
-default-local-storage-path: {{ k3s_storage_path }}
-# Traefik is installed and upgraded through Flux instead of the k3s bundle.
-disable:
-  - traefik
-# Keep memory back for the OS (sshd, tailscaled) and k3s itself, so
-# workloads are evicted before the node becomes unreachable.
+{% if k3s_role == 'agent' %}
+server: https://{{ k3s_api_host }}:6443
+# The agent token joins agents only; it cannot read the server's bootstrap
+# data.
+token: {{ k3s_agent_token }}
+{% endif %}
+# Node and pod traffic between nodes runs over the tailnet, which ufw
+# already allows.
+node-ip: {{ k3s_node_ip }}
+flannel-iface: {{ k3s_flannel_iface }}
+node-label:
+{% for label in k3s_node_labels %}
+  - {{ label }}
+{% endfor %}
+{% if k3s_node_taints %}
+node-taint:
+{% for taint in k3s_node_taints %}
+  - {{ taint }}
+{% endfor %}
+{% endif %}
 # NodePorts listen only on tailnet and loopback addresses. kube-proxy's
 # forwarding bypasses ufw's incoming rules, so this is what keeps them off
 # the LAN.
 kube-proxy-arg:
   - "nodeport-addresses={{ k3s_nodeport_addresses | join(',') }}"
+# Keep memory back for the OS (sshd, tailscaled) and k3s itself, so
+# workloads are evicted before the node becomes unreachable.
 kubelet-arg:
   - "system-reserved=memory={{ k3s_system_reserved_memory }}"
   - "kube-reserved=memory={{ k3s_kube_reserved_memory }}"
   - "eviction-hard={{ k3s_eviction_hard }}"
+{% if k3s_role == 'server' %}
+write-kubeconfig-mode: "0600"
+secrets-encryption: true
+default-local-storage-path: {{ k3s_storage_path }}
+# Joins agents without handing them the server token, which can read the
+# cluster's bootstrap data, CA keys included.
+agent-token: {{ k3s_agent_token }}
+# Traefik is installed and upgraded through Flux instead of the k3s bundle.
+disable:
+  - traefik
 {% set sans = k3s_tls_san + ([k3s_api_host] if k3s_api_host is defined else []) %}
 {% if sans %}
 tls-san:
 {% for name in sans %}
   - {{ name }}
 {% endfor %}
+{% endif %}
 {% endif %}

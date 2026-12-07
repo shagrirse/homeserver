@@ -1,4 +1,8 @@
 ---
+# The single k3s server is the host in the k3s_server group; hosts in
+# k3s_agent join it as agents.
+k3s_role: "{{ 'server' if 'k3s_server' in group_names else 'agent' }}"
+k3s_service: "{{ 'k3s' if k3s_role == 'server' else 'k3s-agent' }}"
 k3s_version: v1.36.6+k3s1
 # sha256 of install.sh at the k3s_version tag; update the two together:
 # curl -sfL https://raw.githubusercontent.com/k3s-io/k3s/<tag, + as %2B>/install.sh | sha256sum
@@ -13,8 +17,21 @@ k3s_tls_san: []
 k3s_nodeport_addresses:
   - 100.64.0.0/10
   - 127.0.0.1/32
-# Memory held back from pods on the 8GB node. Setting eviction-hard replaces
-# the kubelet defaults, so the disk thresholds are restated here.
+# Memory held back from pods on each node, so workloads are evicted before
+# the node becomes unreachable. Override per host in the inventory. Setting
+# eviction-hard replaces the kubelet defaults, so the disk thresholds are
+# restated here.
 k3s_system_reserved_memory: 512Mi
 k3s_kube_reserved_memory: 768Mi
 k3s_eviction_hard: "memory.available<256Mi,nodefs.available<10%,nodefs.inodesFree<5%,imagefs.available<15%,imagefs.inodesFree<5%"
+# Nodes register with their Tailscale address and run flannel over the
+# tailnet, so node and pod traffic between nodes needs no LAN firewall rules.
+k3s_node_ip: "{{ ansible_facts['tailscale0']['ipv4']['address'] | default('') }}"
+k3s_flannel_iface: tailscale0
+# ServiceLB runs only on nodes with the enablelb label, which keeps DNS and
+# ingress ports on the server. Agents form the opt-in apps pool: workloads
+# run there only when they tolerate the taint and select the label.
+k3s_node_labels: >-
+  {{ ['svccontroller.k3s.cattle.io/enablelb=true'] if k3s_role == 'server'
+     else ['homeserver/pool=apps'] }}
+k3s_node_taints: "{{ [] if k3s_role == 'server' else ['homeserver/pool=apps:NoSchedule'] }}"
