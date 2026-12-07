@@ -116,9 +116,14 @@ agent joins:
 
 ```sh
 just provision --limit pi
+ssh <pi> sudo reboot        # every pod restarts with the tailnet MTU
 kubectl get nodes -o wide   # pi Ready, INTERNAL-IP in 100.64.0.0/10
 kubectl get pods -A         # everything back to Running within a few minutes
 ```
+
+Restarting k3s alone leaves running pods with the MTU of the old interface;
+the reboot recreates them with the smaller MTU that flannel over
+`tailscale0` needs.
 
 ## Rebuild the node
 

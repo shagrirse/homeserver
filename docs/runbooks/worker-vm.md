@@ -31,7 +31,20 @@ Inside the VM everything is provisioned like the Pi, see
 
    Also set Settings, Power, Automatic Suspend to Off.
 
-4. Create the bridge `br0` on the Ethernet port, so the VM is a normal machine
+4. Shut the VM down cleanly with the host instead of saving its memory to
+   disk. A saved 24 GiB memory image would fill the boot disk on every host
+   reboot and resume the node with a stale clock. In
+   `/etc/default/libvirt-guests` set:
+
+   ```sh
+   ON_BOOT=ignore          # autostart starts the VM
+   ON_SHUTDOWN=shutdown
+   SHUTDOWN_TIMEOUT=120
+   ```
+
+   and check `systemctl is-enabled libvirt-guests` reports `enabled`.
+
+5. Create the bridge `br0` on the Ethernet port, so the VM is a normal machine
    on the LAN. Wi-Fi cannot be bridged, so the host must be wired. The bridge
    takes over the port's MAC address, so a DHCP reservation for the host
    keeps working:
@@ -44,13 +57,18 @@ Inside the VM everything is provisioned like the Pi, see
    sudo nmcli connection add type bridge ifname br0 con-name br0 \
      bridge.stp no ethernet.cloned-mac-address "$MAC"
    sudo nmcli connection add type bridge-slave ifname $ETH master br0 con-name br0-port
-   sudo nmcli connection modify "$OLD" connection.autoconnect no
+   if [ -n "$OLD" ]; then
+     sudo nmcli connection modify "$OLD" connection.autoconnect no
+     sudo nmcli connection down "$OLD"
+   fi
+   sudo nmcli connection up br0-port
    sudo nmcli connection up br0
    ip -br addr show br0                      # the host's address is now on br0
    ```
 
    Run this from a local session or over Wi-Fi or Tailscale: the wired
-   connection drops for a few seconds while `br0` takes over.
+   connection drops for a few seconds while `br0` takes over. `OLD` is empty
+   when the port never had a wired profile.
 
 ## Picking the cores
 
@@ -79,11 +97,18 @@ demand, and if the desktop filled the disk first, the VM would be paused for
 lack of space. The disk is attached with `discard=ignore` so the guest's TRIM
 does not release the reservation.
 
-Copy `provision/cloud-init/user-data.example.yaml` to `worker1-user-data.yaml`
-outside the repo, set `hostname: worker1` and your SSH public key, then:
+Copy `provision/cloud-init/user-data.example.yaml` to
+`/var/lib/libvirt/images/worker1-user-data.yaml`, set `hostname: worker1` and
+your SSH public key.
+
+The VM keeps a fixed MAC address, so a rebuilt VM gets the same DHCP
+reservation. Pick one once and keep it next to the inventory, for example
+`printf '52:54:00:%02x:%02x:%02x\n' $((RANDOM%256)) $((RANDOM%256)) $((RANDOM%256))`,
+and reserve an address for it in the router's DHCP settings. Then:
 
 ```sh
-CPUS=4-11,16-23   # the Zen 5c threads from lscpu
+CPUS=4-11,16-23           # the Zen 5c threads from lscpu
+VM_MAC=52:54:00:00:00:00  # the VM's fixed MAC
 sudo virt-install \
   --name worker1 \
   --memory 24576 \
@@ -91,9 +116,9 @@ sudo virt-install \
   --cpu host-passthrough \
   --osinfo ubuntu26.04 \
   --disk path=/var/lib/libvirt/images/worker1.raw,format=raw,bus=virtio,cache=none,io=native,discard=ignore \
-  --network bridge=br0,model=virtio \
+  --network bridge=br0,model=virtio,mac=$VM_MAC \
   --import \
-  --cloud-init user-data=worker1-user-data.yaml \
+  --cloud-init user-data=/var/lib/libvirt/images/worker1-user-data.yaml \
   --graphics none --noautoconsole \
   --autostart
 ```
@@ -101,7 +126,8 @@ sudo virt-install \
 If the local osinfo database does not know `ubuntu26.04`
 (`osinfo-query os | grep ubuntu`), use `--osinfo linux2024`.
 
-Find its LAN address and check SSH:
+Find its LAN address and check SSH. `domifaddr` only answers once the host
+has exchanged traffic with the VM; the router's DHCP lease list shows it too.
 
 ```sh
 sudo virsh domifaddr worker1 --source arp
@@ -115,8 +141,7 @@ ssh ubuntu@<address>
 1. The server must already run with its agent token and tailnet node address,
    see [Server networking](provision-node.md#server-networking).
 2. Add `worker1` under `k3s_agent` in `provision/inventory.yml`, as in
-   `provision/inventory.example.yml`, with its LAN address. Reserve that
-   address in the router's DHCP settings.
+   `provision/inventory.example.yml`, with its reserved LAN address.
 3. Create a Tailscale auth key and put it in the secrets file with
    `sops provision/secrets.sops.yaml` (the key the Pi joined with was used
    once).

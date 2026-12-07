@@ -4,8 +4,9 @@
     name: systemd-resolved
     state: restarted
 
-# Shared by every role. Roles notify this handler and the k3s role flushes
-# handlers once, so a single reboot covers all pending changes.
+# Shared by every role. Roles notify this handler and handlers flush at the
+# end of the first play, so a single reboot covers all pending changes before
+# k3s is configured.
 #
 # A kernel update staged by piboot-try in /boot/firmware/new boots twice: the
 # first boot reboots straight into tryboot, and piboot-try-validate promotes

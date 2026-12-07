@@ -25,7 +25,9 @@ DNS, ingress, Flux or observability, and the desktop stays out of this repo.
 - Node traffic runs over the tailnet: every node registers with its Tailscale
   address as `node-ip` and runs flannel VXLAN over `tailscale0`. ufw already
   allows all traffic on `tailscale0`, addresses are stable without DHCP
-  reservations, and traffic between nodes is encrypted. k3s's `--vpn-auth`
+  reservations, and traffic between nodes is encrypted. Nodes do not use
+  tailnet DNS, so agents join the server at its Tailscale address, read
+  with the Tailscale CLI, rather than its tailnet name. k3s's `--vpn-auth`
   Tailscale integration is not used; the `tailscale` role already manages
   Tailscale and plain flannel over `tailscale0` needs no subnet routes.
 - The worker is opt-in: it registers with taint
@@ -35,8 +37,8 @@ DNS, ingress, Flux or observability, and the desktop stays out of this repo.
   components stay on the Pi.
 - ServiceLB runs only on nodes labelled
   `svccontroller.k3s.cattle.io/enablelb=true`, which is the Pi, so DNS and
-  ingress ports are bound only on the address tailnet DNS and the wildcard
-  record point to.
+  ingress ports are bound only on the Pi, the node tailnet DNS and the
+  wildcard record point to.
 - Agents join with a dedicated agent token. The server token would also let
   its holder read the cluster's bootstrap data, CA keys included, from the
   server; the agent token only joins agents.
