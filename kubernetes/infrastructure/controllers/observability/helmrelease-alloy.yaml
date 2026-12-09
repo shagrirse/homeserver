@@ -183,6 +183,22 @@ spec:
             tls_config {
               insecure_skip_verify = true
             }
+            forward_to = [prometheus.relabel.kubelet.receiver]
+          }
+
+          // k3s runs the whole control plane in one process, so its kubelet
+          // endpoint also serves the apiserver, etcd (kine) and controller
+          // histograms: about 40k series against roughly 1k of kubelet's
+          // own. Keep the kubelet and volume families, the k3s process and Go
+          // runtime, and up and scrape_*. The rest would double the series
+          // Alloy holds in memory.
+          prometheus.relabel "kubelet" {
+            rule {
+              source_labels = ["__name__"]
+              regex = "kubelet_.*|volume_.*|process_.*|go_.*|up|scrape_.*"
+              action = "keep"
+            }
+
             forward_to = [prometheus.remote_write.victoriametrics.receiver]
           }
 
