@@ -51,6 +51,13 @@ decision record.
   `dashboards/`, turned into the `grafana-dashboards` ConfigMap by
   `kustomization.yaml`. Grafana has no persistent volume, so changes made in
   the UI do not survive a restart; edit the files instead.
+- Alloy memory: the Alloy binary is over 500 MB, and the pages of it in use
+  count against the container's memory limit next to the Go heap. When the
+  heap leaves too little room, the kernel evicts the binary's code and reads
+  it back from disk at over 100 MB/s. Alloy stalls, metrics get gaps, and
+  the liveness probe restarts it. The heap grows with the number of series
+  scraped, so the kubelet and cAdvisor scrapes keep only the metric
+  families in use.
 - Memory: VictoriaMetrics and VictoriaLogs cap their caches with
   `memory.allowedPercent` (the default is 60% of node RAM) on top of their
   container limits, keeping the whole stack around 1.5 GB.
