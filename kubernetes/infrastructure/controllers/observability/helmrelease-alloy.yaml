@@ -154,7 +154,7 @@ spec:
             forward_to = [prometheus.remote_write.victoriametrics.receiver]
           }
 
-          // Kubelet and cAdvisor, hit directly on each node's kubelet port.
+          // cAdvisor, hit directly on each node's kubelet port.
           // The ServiceAccount token and the chart's nodes/metrics RBAC
           // authorize the requests.
           discovery.relabel "nodes" {
@@ -171,36 +171,12 @@ spec:
             }
           }
 
-          prometheus.scrape "kubelet" {
-            job_name = "kubelet"
-            clustering {
-              enabled = true
-            }
-            scrape_interval = "30s"
-            targets = discovery.relabel.nodes.output
-            scheme = "https"
-            bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
-            tls_config {
-              insecure_skip_verify = true
-            }
-            forward_to = [prometheus.relabel.kubelet.receiver]
-          }
-
-          // k3s runs the whole control plane in one process, so its kubelet
-          // endpoint also serves the apiserver, etcd (kine) and controller
-          // histograms: about 40k series against roughly 1k of kubelet's
-          // own. Keep the kubelet and volume families, the k3s process and Go
-          // runtime, and up and scrape_*. The rest would double the series
-          // Alloy holds in memory.
-          prometheus.relabel "kubelet" {
-            rule {
-              source_labels = ["__name__"]
-              regex = "kubelet_.*|volume_.*|process_.*|go_.*|up|scrape_.*"
-              action = "keep"
-            }
-
-            forward_to = [prometheus.remote_write.victoriametrics.receiver]
-          }
+          // No scrape of the kubelet's own /metrics: k3s runs the whole control
+          // plane in one process, so that endpoint also serves about 40k
+          // apiserver and etcd (kine) series. Alloy parses and caches every
+          // scraped series before any relabel step drops it, which pushed its
+          // heap into the memory limit. No dashboard reads kubelet metrics;
+          // node and PVC disk usage come from the node exporter.
 
           prometheus.scrape "cadvisor" {
             job_name = "cadvisor"
