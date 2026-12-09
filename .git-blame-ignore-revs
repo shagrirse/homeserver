@@ -1,0 +1,5 @@
+# Commits that only reformat text, skipped by git blame and GitHub's blame view.
+# Use locally with: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# docs: write each paragraph on one line (#60)
+f599a0ff104511beb8484d0db4d46362b4019a68
