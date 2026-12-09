@@ -1,7 +1,6 @@
 # Tailnet DNS
 
-Pi-hole answers DNS for tailnet devices and blocks ads and trackers
-([ADR 0016](../adr/0016-pihole-tailnet-dns.md)). The node itself does not use it.
+Pi-hole answers DNS for tailnet devices and blocks ads and trackers ([ADR 0016](../adr/0016-pihole-tailnet-dns.md)). The node itself does not use it.
 
 ## Enable
 
@@ -29,16 +28,12 @@ grep nameserver /etc/resolv.conf  # upstream servers only
 
 ## When the Pi is down
 
-Devices lose DNS because Pi-hole is their only nameserver. Disconnect the
-device from the tailnet, or turn off Override DNS servers in the console, until
-the node is back.
+Devices lose DNS because Pi-hole is their only nameserver. Disconnect the device from the tailnet, or turn off Override DNS servers in the console, until the node is back.
 
 ## Revert
 
-Remove the nameserver from the Tailscale DNS settings. Devices go back to their
-own resolvers at once.
+Remove the nameserver from the Tailscale DNS settings. Devices go back to their own resolvers at once.
 
 ## Availability
 
-`kube_deployment_status_replicas_available{namespace="pihole"}` is `1` while
-Pi-hole is up. Pi-hole logs are in VictoriaLogs.
+`kube_deployment_status_replicas_available{namespace="pihole"}` is `1` while Pi-hole is up. Pi-hole logs are in VictoriaLogs.
