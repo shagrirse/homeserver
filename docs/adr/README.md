@@ -1,8 +1,6 @@
 # Architecture decision records
 
-One short record per architectural decision, numbered in order. Copy
-[template.md](template.md) for a new one. Superseded records stay in place and
-link to their replacement.
+One short record per architectural decision, numbered in order. Copy [template.md](template.md) for a new one. Superseded records stay in place and link to their replacement.
 
 | ADR | Title | Status |
 | --- | --- | --- |

@@ -3,11 +3,8 @@
 What this app is and why it runs here.
 
 - Namespace: `APP_NAME`
-- Exposure: private (Tailscale) or public (Cloudflare Tunnel), via a shared
-  Traefik route
+- Exposure: private (Tailscale) or public (Cloudflare Tunnel), via a shared Traefik route
 - Secrets: list the keys in `secret.sops.yaml`, never the values
-- Node: the apps worker (the template's `nodeSelector` and toleration) or
-  the Pi, and why
-- Data: PVC path under `/srv/k8s`, and how it is backed up. A PVC on the
-  worker is backed up only by a backup job that tolerates `homeserver/pool`
+- Node: the apps worker (the template's `nodeSelector` and toleration) or the Pi, and why
+- Data: PVC path under `/srv/k8s`, and how it is backed up. A PVC on the worker is backed up only by a backup job that tolerates `homeserver/pool`
 - Upgrade notes: anything non-obvious when bumping the chart or image
