@@ -13,9 +13,9 @@ spec:
       repository: grafana/grafana
       # The chart's default distroless variant: no shell, read-only root
       # filesystem.
-      tag: 13.3.1-distroless
+      tag: 13.3.3-distroless
       # The chart renders `tag@sha256:<sha>`, so the prefix stays off here.
-      sha: 54e297ac67e2b72572f926892f4e06074dc4f79f2a56ed9a9ca9a88a46f28733
+      sha: e4466e781be0f09ba040cf51b5d0c40e7eda18ba3680f3f296e76ff3fd8ca41d
     admin:
       existingSecret: grafana-admin
       userKey: admin-user
