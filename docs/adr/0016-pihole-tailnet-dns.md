@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-24
+- Amended: 2026-12-11 (Alloy probes DNS through the Pi-hole Service)
 
 ## Context
 
@@ -16,7 +17,7 @@ The cluster has 8GB of memory shared with the observability stack, so the resolv
 - ServiceLB publishes a Service port as a host port that matches every address on the node, loopback included. A port 53 Service would therefore capture the systemd-resolved stub on 127.0.0.53. The node resolves through its upstream servers directly with the stub off, and Tailscale is set not to accept tailnet DNS, so no node lookup reaches Pi-hole.
 - Configuration is `FTLCONF_*` environment variables, which the UI shows as locked. Upstreams are Quad9 over plain DNS, with the default blocklist only, and the per-client rate limit is off because every tailnet device arrives from the same masqueraded source address.
 - `/etc/pihole` is an `emptyDir`. Rollouts surge a second pod first (`maxSurge: 1`, `maxUnavailable: 0`), so DNS keeps answering while the blocklist is rebuilt. Readiness requires FTL answering and a non-empty blocklist.
-- There is no metrics exporter. Availability comes from `kube_deployment_status_replicas_available{namespace="pihole"}`.
+- There is no metrics exporter. An Alloy blackbox probe resolves a name tailnet devices use against the `pihole-dns` Service every 30s, so a hung FTL or failing upstreams show as `probe_success` 0. Pod availability comes from `kube_deployment_status_replicas_available{namespace="pihole"}`.
 - Memory is 64Mi requested and 256Mi limit. A blocklist rebuild under load peaked at 87Mi when measured.
 
 ## Alternatives considered
@@ -26,12 +27,12 @@ The cluster has 8GB of memory shared with the observability stack, so the resolv
 - **A public fallback nameserver:** a device would bypass blocking whenever Pi-hole is slow or down, and that failure would not show.
 - **AdGuard Home:** comparable blocking. Pi-hole wins on the maintained v6 image, the `FTLCONF_*` configuration that locks settings in the UI, and the measured memory use.
 - **A PVC with a `Recreate` strategy:** every rollout would drop DNS, and nothing worth keeping lives on the volume.
-- **An Alloy blackbox probe:** the Deployment's available replicas already show whether the pod is up.
+- **Probing the node's tailnet address:** `loadBalancerSourceRanges` admits only tailnet sources, so pods cannot reach it. Widening the range to the pod network would change the exposure only to test it.
 
 ## Consequences
 
 - There are no per-device statistics, because ServiceLB masquerades clients to one source address.
-- The tailnet path is not probed. A routing or ServiceLB failure is invisible until a device fails to resolve.
+- The probe covers FTL and its upstreams but not the ServiceLB hop or tailnet routing. A failure there is invisible until a device fails to resolve.
 - After a node reboot, DNS stays down if the blocklist sources are unreachable, because readiness needs a built blocklist.
 - A tailnet device with no connection to the node has no DNS. Disconnecting from the tailnet or turning off the DNS override restores it.
 - Query history and the blocklist database are lost when the pod is replaced.

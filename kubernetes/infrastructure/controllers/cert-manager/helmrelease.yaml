@@ -16,6 +16,11 @@ spec:
     # MagicDNS resolver.
     dns01RecursiveNameservers: 1.1.1.1:53,1.0.0.1:53
     dns01RecursiveNameserversOnly: true
+    # The controller's metrics include each Certificate's expiry time
+    # (certmanager_certificate_expiration_timestamp_seconds).
+    prometheus:
+      servicemonitor:
+        enabled: true
     image:
       digest: sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc
     resources:

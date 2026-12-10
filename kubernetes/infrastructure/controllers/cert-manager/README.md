@@ -7,6 +7,7 @@ Issues TLS certificates from Let's Encrypt with DNS-01 on Cloudflare. Decision: 
 - `secret.sops.yaml` holds a Cloudflare API token with Zone:DNS:Edit on the one zone. Edit it with `sops`.
 - Propagation checks use 1.1.1.1 and 1.0.0.1 rather than the node's resolver.
 - The chart installs and upgrades its own CRDs, and keeps them on uninstall.
+- The chart's ServiceMonitor has Alloy scrape the controller's metrics, including each Certificate's expiry as `certmanager_certificate_expiration_timestamp_seconds`.
 
 ## Checking issuance
 

@@ -260,6 +260,96 @@ spec:
             forward_to = [prometheus.remote_write.victoriametrics.receiver]
           }
 
+          // Synthetic probes of what tailnet devices use. Both LoadBalancers
+          // admit only tailnet sources (loadBalancerSourceRanges), so pods
+          // cannot reach them on the node's tailnet address and each probe
+          // targets the Service behind it instead.
+          // Each HTTPRoute hostname gets one HTTPS target on Traefik's
+          // Service, with the hostname as Host header and TLS server name
+          // (__param_hostname). The request goes through the shared Gateway's
+          // routing, the wildcard certificate and the app. A new route adds
+          // its target here; a path that redirects needs its final URL,
+          // because a followed redirect loses the Host override.
+          // The DNS probe asks Pi-hole's Service for a name tailnet devices
+          // resolve, so FTL and the upstream resolvers both have to answer.
+          prometheus.exporter.blackbox "probes" {
+            config = `
+              modules:
+                https_2xx:
+                  prober: http
+                  timeout: 5s
+                  http:
+                    preferred_ip_protocol: ip4
+                    fail_if_not_ssl: true
+                dns_udp:
+                  prober: dns
+                  timeout: 5s
+                  dns:
+                    preferred_ip_protocol: ip4
+                    transport_protocol: udp
+                    query_name: grafana.${DOMAIN}
+                    query_type: A
+                    valid_rcodes:
+                      - NOERROR
+                    validate_answer_rrs:
+                      fail_if_none_matches_regexp:
+                        - '\sIN\s+A\s'
+            `
+
+            target {
+              name    = "grafana"
+              address = "https://traefik.traefik.svc.cluster.local/api/health"
+              module  = "https_2xx"
+              labels  = {
+                "__param_hostname" = "grafana.${DOMAIN}",
+              }
+            }
+
+            target {
+              name    = "pihole"
+              address = "https://traefik.traefik.svc.cluster.local/admin/login"
+              module  = "https_2xx"
+              labels  = {
+                "__param_hostname" = "pihole.${DOMAIN}",
+              }
+            }
+
+            target {
+              name    = "pihole-dns"
+              address = "pihole-dns.pihole.svc.cluster.local:53"
+              module  = "dns_udp"
+            }
+          }
+
+          // The exporter sets instance to its own component ID. instance
+          // becomes the route hostname for HTTPS probes and the Service
+          // address for the DNS probe.
+          discovery.relabel "probes" {
+            targets = prometheus.exporter.blackbox.probes.targets
+
+            rule {
+              source_labels = ["__param_target"]
+              target_label = "instance"
+            }
+
+            rule {
+              source_labels = ["__param_hostname"]
+              regex = "(.+)"
+              target_label = "instance"
+            }
+          }
+
+          // Every pod runs the same probes, so clustering has one pod
+          // probe each target.
+          prometheus.scrape "probes" {
+            clustering {
+              enabled = true
+            }
+            scrape_interval = "30s"
+            targets = discovery.relabel.probes.output
+            forward_to = [prometheus.remote_write.victoriametrics.receiver]
+          }
+
           prometheus.remote_write "victoriametrics" {
             endpoint {
               url = "http://victoria-metrics-victoria-metrics-single-server.observability.svc:8428/api/v1/write"

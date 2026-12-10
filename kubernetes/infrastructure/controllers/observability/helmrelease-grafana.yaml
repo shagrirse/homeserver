@@ -16,6 +16,22 @@ spec:
       tag: 13.3.3-distroless
       # The chart renders `tag@sha256:<sha>`, so the prefix stays off here.
       sha: e4466e781be0f09ba040cf51b5d0c40e7eda18ba3680f3f296e76ff3fd8ca41d
+    # /var/lib/grafana holds the database (alert state and silences
+    # included) and the downloaded plugins, so both survive a restart.
+    # local-path creates the directory world-writable, so the chart's root
+    # chown init container is not needed.
+    persistence:
+      enabled: true
+      size: 512Mi
+    # One Grafana on the volume at a time: a rollout scales the old pod down
+    # before it creates the new one.
+    deploymentStrategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
+    initChownData:
+      enabled: false
     admin:
       existingSecret: grafana-admin
       userKey: admin-user
