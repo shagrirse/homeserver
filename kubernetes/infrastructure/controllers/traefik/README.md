@@ -34,6 +34,8 @@ spec:
 
 `${DOMAIN}` is filled in by Flux from `cluster-settings`, so the Flux Kustomization that applies the route needs `postBuild.substituteFrom` on it.
 
+Add a probe target for the hostname in Alloy's config, as described in the [observability README](../observability/README.md).
+
 ## Upgrading
 
 Bump the tag in `ocirepository.yaml` and the image digest in `helmrelease.yaml`. Check the chart changelog for the Gateway API version the new Traefik expects, and bump the `gateway-api` tag in [infrastructure.yaml](../../../cluster/infrastructure.yaml) to match.
