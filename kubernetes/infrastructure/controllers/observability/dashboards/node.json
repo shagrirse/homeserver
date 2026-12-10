@@ -201,7 +201,7 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Pod memory (working set), top 10",
+      "title": "Pod memory (working set), top 10 by peak",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -219,7 +219,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "topk(10, sum by (namespace, pod) (container_memory_working_set_bytes{container!=\"\"}))",
+          "expr": "topk_max(10, sum by (namespace, pod) (container_memory_working_set_bytes{container!=\"\"}))",
           "legendFormat": "{{namespace}}/{{pod}}"
         }
       ],
@@ -233,7 +233,7 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Pod CPU, top 10",
+      "title": "Pod CPU, top 10 by peak",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -251,7 +251,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "topk(10, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container!=\"\"}[5m])))",
+          "expr": "topk_max(10, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container!=\"\"}[5m])))",
           "legendFormat": "{{namespace}}/{{pod}}"
         }
       ],
