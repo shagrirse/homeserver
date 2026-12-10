@@ -189,7 +189,8 @@ spec:
           // cAdvisor stamps each sample with the time the kubelet last
           // collected that container's stats, which drifts against the scrape
           // interval. Samples take the scrape time instead, so every series
-          // gets one sample per scrape.
+          // gets one sample per scrape, at the cost of a value being up to
+          // one kubelet collection old.
           prometheus.scrape "cadvisor" {
             job_name = "cadvisor"
             clustering {
