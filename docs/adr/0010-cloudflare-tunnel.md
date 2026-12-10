@@ -30,7 +30,7 @@ Some hostnames need to be reachable from the internet, while the router keeps ze
 
 - Publishing a hostname is one PR: the ingress rule, its HTTPRoute and its CNAME.
 - external-dns is one more small pod on the Pi. If it is down, existing records keep working and changes wait.
-- Moving the zone to another domain means updating `DOMAIN` and `DNS_ZONE_ID`; the records follow.
+- Moving to another domain means updating `DOMAIN`, `DNS_ZONE_ID` and both zone-scoped API tokens; the records follow, and those left in the old zone are not cleaned up.
 - Public requests reach Traefik from the cloudflared pod; the client IP is in the `CF-Connecting-IP` header.
 - Requests through the tunnel pass Cloudflare's edge, so its WAF and Access can be put in front of a hostname without cluster changes.
 - Zone settings stay outside git. Bringing them under OpenTofu would reopen how the domain is kept out of public CI output.
