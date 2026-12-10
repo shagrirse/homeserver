@@ -23,13 +23,10 @@ spec:
     persistence:
       enabled: true
       size: 512Mi
-    # One Grafana on the volume at a time: a rollout scales the old pod down
-    # before it creates the new one.
+    # One Grafana on the volume at a time: a rollout waits for the old pod
+    # to terminate before it creates the new one.
     deploymentStrategy:
-      type: RollingUpdate
-      rollingUpdate:
-        maxSurge: 0
-        maxUnavailable: 1
+      type: Recreate
     initChownData:
       enabled: false
     admin:
