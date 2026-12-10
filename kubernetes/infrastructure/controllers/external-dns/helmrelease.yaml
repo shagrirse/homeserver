@@ -32,6 +32,8 @@ spec:
     # Deletes records it no longer declares, but only ones its TXT ownership
     # records mark as its own.
     policy: sync
+    domainFilters:
+      - ${DOMAIN}
     registry: txt
     txtOwnerId: homeserver
     extraArgs:

@@ -5,6 +5,7 @@ resources:
   - namespace.yaml
   - secret.sops.yaml
   - deployment.yaml
+  - dnsendpoint.yaml
 # The name gets a content hash, so a config change rolls the pod.
 configMapGenerator:
   - name: cloudflared

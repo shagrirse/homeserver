@@ -13,7 +13,7 @@ One short record per architectural decision, numbered in order. Copy [template.m
 | [0007](0007-tailscale-ssh.md) | Tailscale SSH for remote shell access | Accepted |
 | [0008](0008-tailscale-policy-as-code.md) | Tailnet policy managed from git | Accepted |
 | [0009](0009-ingress-and-tls.md) | Traefik on the Gateway API with a cert-manager wildcard certificate | Accepted |
-| [0010](0010-cloudflare-tunnel.md) | Public access through a Cloudflare Tunnel configured in git | Accepted |
+| [0010](0010-cloudflare-tunnel.md) | Public access through a Cloudflare Tunnel, with DNS records in git | Accepted |
 | [0011](0011-slo-targets.md) | Service level objectives | Accepted |
 | [0012](0012-observability-stack.md) | Observability stack: Alloy into VictoriaMetrics, VictoriaLogs and Grafana | Accepted |
 | [0013](0013-alerting.md) | Alerting: SLO burn rates and hard-down pages to Telegram | Accepted |

@@ -1,0 +1,18 @@
+# Public hostnames: one proxied CNAME to the tunnel per ingress rule in
+# config.yaml, added in the same change. A record here overrides the tailnet
+# wildcard for that one name. The apex is published the same way, with
+# dnsName set to ${DOMAIN}.
+#
+#   - dnsName: myapp.${DOMAIN}
+#     recordType: CNAME
+#     targets:
+#       - ${TUNNEL_ID}.cfargotunnel.com
+#     providerSpecific:
+#       - name: cloudflare/proxied
+#         value: "true"
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: public-hostnames
+spec:
+  endpoints: []

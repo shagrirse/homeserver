@@ -5,6 +5,7 @@ The public entry point. cloudflared dials out to Cloudflare over a named tunnel 
 - [config.yaml](config.yaml) is the allow list. A hostname is public only if it has a rule there; everything else gets a 404 at the tunnel. The tunnel ID comes from `${TUNNEL_ID}` in `cluster-settings`.
 - Rules point at Traefik's Service on 443 with `originServerName` set to the hostname, so cloudflared verifies the wildcard certificate.
 - cloudflared reaches Traefik through the cluster network, so the Service's tailnet-only source ranges do not apply to it.
+- [dnsendpoint.yaml](dnsendpoint.yaml) holds the DNS record for each public hostname, so the allow list and its records change together.
 - `secret.sops.yaml` holds the tunnel credentials. Flux substitution is disabled on it.
 
 ## Creating the tunnel
@@ -35,7 +36,7 @@ The ConfigMap's name hash is computed before Flux fills in `${TUNNEL_ID}`, so ch
 ## Publishing a hostname
 
 1. Add a rule above the catch-all in [config.yaml](config.yaml), and an HTTPRoute for the hostname on the shared Gateway.
-2. In Cloudflare DNS, replace the hostname's record with a proxied `CNAME` to `<tunnel-id>.cfargotunnel.com`. It then overrides the tailnet wildcard for that one name.
+2. In the same change, add a proxied `CNAME` to `${TUNNEL_ID}.cfargotunnel.com` for the hostname in [dnsendpoint.yaml](dnsendpoint.yaml), following the example there. [external-dns](../../controllers/external-dns/README.md) creates it in Cloudflare, and it overrides the tailnet wildcard for that one name. The apex is published the same way.
 
 ## Checking the tunnel
 

@@ -4,7 +4,7 @@ Keeps the zone's DNS records in step with `DNSEndpoint` objects in git, so a rec
 
 - The only source is the `DNSEndpoint` CRD. HTTPRoutes are not read, so tailnet-only hostnames never appear in public DNS one by one.
 - `policy: sync` creates, updates and deletes, but only records whose TXT ownership record names owner `homeserver`. Records added by hand in Cloudflare are left alone.
-- `--zone-id-filter` limits it to the zone in `${DNS_ZONE_ID}` from `cluster-settings`.
+- `--zone-id-filter` limits it to the zone in `${DNS_ZONE_ID}` from `cluster-settings`, and `domainFilters` to names under `${DOMAIN}`.
 - `secret.sops.yaml` holds a Cloudflare API token with Zone:Read and DNS:Edit on that one zone. Edit it with `sops`.
 - The CRDs come from the upstream repository at the controller's release tag, through the `external-dns-crds` Flux Kustomization, not from the chart.
 

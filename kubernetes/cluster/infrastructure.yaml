@@ -99,7 +99,10 @@ metadata:
   name: infra-controllers
   namespace: flux-system
 spec:
+  # flux-system applies cluster-settings from the same revision, so waiting on
+  # it means substitution never sees values from before a change.
   dependsOn:
+    - name: flux-system
     - name: gateway-api
     - name: prometheus-operator-crds
     - name: external-dns-crds
@@ -143,8 +146,8 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-  # Manifests say ${DOMAIN}, ${ACME_EMAIL} and ${TUNNEL_ID}; the values live
-  # encrypted in cluster-settings.sops.yaml.
+  # Manifests say ${DOMAIN}, ${ACME_EMAIL}, ${TUNNEL_ID} and ${TAILNET_IP};
+  # the values live encrypted in cluster-settings.sops.yaml.
   postBuild:
     substituteFrom:
       - kind: Secret

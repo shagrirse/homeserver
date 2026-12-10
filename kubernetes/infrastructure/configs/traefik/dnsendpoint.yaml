@@ -1,0 +1,15 @@
+# Every subdomain resolves to the node's tailnet address, so tailnet devices
+# reach the Gateway without a record per app. Not proxied: Cloudflare only
+# serves the name. Public hostnames override it with their own record in
+# configs/cloudflared/dnsendpoint.yaml.
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: tailnet-wildcard
+spec:
+  endpoints:
+    - dnsName: "*.${DOMAIN}"
+      recordType: A
+      recordTTL: 300
+      targets:
+        - ${TAILNET_IP}

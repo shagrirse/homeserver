@@ -1,6 +1,7 @@
 # Tunnel routing. Only hostnames listed here are reachable from the
 # internet; everything else gets a 404 from the catch-all rule. To publish
-# a hostname, add a rule above the catch-all:
+# a hostname, add a rule above the catch-all, and its CNAME to
+# dnsendpoint.yaml:
 #
 #   - hostname: myapp.example.com
 #     service: https://traefik.traefik.svc.cluster.local:443
