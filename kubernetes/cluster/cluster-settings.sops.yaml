@@ -10,6 +10,7 @@ stringData:
     DOMAIN: ENC[AES256_GCM,data:OJXbVh6+BTFraI8GEg==,iv:2blrSPek6VShDyEmRDuBLJpd5H9mBRcfv+ilOCUosn4=,tag:uGfih9VGFY4nGFf6kG191w==,type:str]
     ACME_EMAIL: ENC[AES256_GCM,data:rk7X77rW/LwJaQ3oNkK/WiTcrg==,iv:QzaGFw4UUcWspoze0tkUAMH1jvdihgCuPE3VevaUGRE=,tag:YTQX01zC+cAbt9VC2Xezvw==,type:str]
     TUNNEL_ID: ENC[AES256_GCM,data:YlVy+Sod6tFThU0Yse8Ww+wEt/kOV2HL/iY+sNou12PJzYLa,iv:Ri2xBArLjmFhyQa/N+/n69KMIyEI8xAp3TkqXTPX1xQ=,tag:uQbZxOUR3zi+NTYZdTwdPg==,type:str]
+    DNS_ZONE_ID: ENC[AES256_GCM,data:GkpGm/azndgHdnykeXM7N/iTdvZNp4MZo9mQvY3P5Qk=,iv:uiy+1O8UQC5qXYzcwX7aiGZVLBLKb/wToTs34S0GcZA=,tag:Ib9gs8hvhSkSFvq3+yobLw==,type:str]
 sops:
     age:
         - enc: |
@@ -31,6 +32,6 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1drlfd6xa7lhmjg5r7cmwgsh4xghjt54z5e79mufy593mjntr35sq0fxz32
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-11-20T17:13:15Z"
-    mac: ENC[AES256_GCM,data:PfrGb4X3tFwIwEjUrFf6isBeQW1rsu7jMZmWwgJxEk5TtDcdzbXsC5iOLaPCSg/uYaHl5Atp2SQZyuncrXjj3KC1MYvG2kxkUKBToh79CtRj7ldNa/gOIXQ97Di+RRAfYTf6tImpgKiJNAVtKO6HPqXQRNIP9eW9CLAlMIgvmEs=,iv:+KKefuPgzpv1FBhQvWw1mE4/KGVTIqXsjoJ6xc4Xz/0=,tag:GVA+LSKYG9pWt0f2dEwxfw==,type:str]
+    lastmodified: "2026-12-10T17:38:07Z"
+    mac: ENC[AES256_GCM,data:eWc11CvJXYrAm+lSSmvoAQUR/jBsxeZ/QEbqNxBLBewVdrKbQHCUgMnRZnbhNWFQYb2ltAwJf01rHZDMC26rv/DclRwySl+EMMuj8BeJO+bPk30BhOdKPufNtRa0q7BOY7jJZ+qkk62Synvfbuewul9v1PuobD74Jvvbx/gvc7Q=,iv:onfFnnwm/WqGrobV2GZkVSVS55NKWzSgi7TAPzkStxA=,tag:kagJk6YSZHwBhMlNKBrasA==,type:str]
     version: 3.13.3
