@@ -143,8 +143,8 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-  # Manifests say ${DOMAIN}, ${ACME_EMAIL} and ${TUNNEL_ID}; the values live
-  # encrypted in cluster-settings.sops.yaml.
+  # Manifests say ${DOMAIN}, ${ACME_EMAIL}, ${TUNNEL_ID} and ${TAILNET_IP};
+  # the values live encrypted in cluster-settings.sops.yaml.
   postBuild:
     substituteFrom:
       - kind: Secret
