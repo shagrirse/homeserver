@@ -84,12 +84,20 @@ spec:
             - ALL
         seccompProfile:
           type: RuntimeDefault
+      # Memory covers the page cache charged to the container as well as the
+      # heap: the binary's pages in use and the remote_write WAL. The request
+      # equals the limit so the node reserves all of it. Alloy derives
+      # GOMEMLIMIT from the limit; AUTOMEMLIMIT holds it to 40% so the heap
+      # leaves the rest to page cache.
+      extraEnv:
+        - name: AUTOMEMLIMIT
+          value: "0.4"
       resources:
         requests:
           cpu: 50m
-          memory: 192Mi
+          memory: 1Gi
         limits:
-          memory: 512Mi
+          memory: 1Gi
       # /-/ready answers once the first config has loaded and stays up after
       # that, so it fails only when Alloy stops answering, as it can when a
       # config reload hangs. Readiness alone would leave a hung pod running
