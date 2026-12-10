@@ -1,0 +1,49 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: external-dns
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: external-dns
+  # The CRDs come from upstream git through the external-dns-crds
+  # Kustomization.
+  install:
+    crds: Skip
+  upgrade:
+    crds: Skip
+  values:
+    image:
+      # The chart joins repository and tag, so the digest rides in the tag.
+      tag: v0.24.0@sha256:a80a146d2540fa138565e404f0625157271071a06093021f27ae19d8316d10f9
+    provider:
+      name: cloudflare
+    env:
+      - name: CF_API_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: cloudflare-api-token
+            key: api-token
+    # Records come only from DNSEndpoint objects. Reading HTTPRoutes would put
+    # every tailnet hostname into public DNS; the wildcard covers those.
+    sources:
+      - crd
+    # Deletes records it no longer declares, but only ones its TXT ownership
+    # records mark as its own.
+    policy: sync
+    registry: txt
+    txtOwnerId: homeserver
+    extraArgs:
+      # The token covers one zone, so listing all zones would be refused.
+      - --zone-id-filter=${DNS_ZONE_ID}
+      # TXT ownership record names cannot contain "*".
+      - --txt-wildcard-replacement=wildcard
+    serviceMonitor:
+      enabled: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi

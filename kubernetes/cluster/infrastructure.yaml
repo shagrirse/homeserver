@@ -63,6 +63,36 @@ spec:
   prune: false
   wait: true
 ---
+# Upstream external-dns CRDs at the controller's release. Same reasoning as
+# Gateway API: kept apart from the chart, which would never upgrade them.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: external-dns-crds
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: https://github.com/kubernetes-sigs/external-dns
+  ref:
+    tag: v0.24.0
+  ignore: |
+    /*
+    !/config/crd/standard/
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: external-dns-crds
+  namespace: flux-system
+spec:
+  interval: 1h
+  sourceRef:
+    kind: GitRepository
+    name: external-dns-crds
+  path: ./config/crd/standard
+  prune: false
+  wait: true
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -72,6 +102,7 @@ spec:
   dependsOn:
     - name: gateway-api
     - name: prometheus-operator-crds
+    - name: external-dns-crds
   interval: 1h
   retryInterval: 2m
   timeout: 10m
@@ -85,8 +116,8 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-  # Manifests may say ${DOMAIN}; the values live encrypted in
-  # cluster-settings.sops.yaml, shared with infra-configs.
+  # Manifests may say ${DOMAIN} and ${DNS_ZONE_ID}; the values live encrypted
+  # in cluster-settings.sops.yaml, shared with infra-configs.
   postBuild:
     substituteFrom:
       - kind: Secret
