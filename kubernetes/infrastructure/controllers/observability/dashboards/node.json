@@ -201,7 +201,7 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Pod memory (working set), top 10",
+      "title": "Pod memory (working set), top 10 by peak",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -233,7 +233,7 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Pod CPU, top 10",
+      "title": "Pod CPU, top 10 by peak",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
