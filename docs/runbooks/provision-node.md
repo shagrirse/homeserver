@@ -120,6 +120,7 @@ findmnt /                       # root is on /dev/sda2, not /dev/mmcblk0p2
 lsusb                           # names the bridge chip (Realtek, ASMedia or JMicron)
 lsusb -t                        # the enclosure shows Driver=uas and 5000M
 lsblk -D /dev/sda               # DISC-GRAN and DISC-MAX non-zero, so TRIM works
+cat /sys/block/sda/queue/read_ahead_kb   # 128, not the 64 MiB the bridge's reported I/O size implies
 sudo fstrim -v /                # reports bytes trimmed, not an error
 vcgencmd get_throttled          # throttled=0x0, so power is sufficient
 sudo dmesg | grep -iE 'uas_eh|reset SuperSpeed|offline|I/O error'   # no output

@@ -11,3 +11,7 @@ storage_tuning_journal_max_use: 64M
 storage_tuning_trim_usb_bridges:
   - vendor: "0bda"
     product: "9210"   # Realtek RTL9210
+# Read-ahead for SCSI disks, USB enclosures included. A USB bridge can report
+# a large optimal I/O size, and the kernel derives read-ahead from it (64 MiB
+# for the RTL9210). See docs/adr/0006-usb-nvme-boot-disk.md.
+storage_tuning_read_ahead_kb: 128

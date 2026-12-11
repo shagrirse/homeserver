@@ -63,3 +63,17 @@
         ATTR{provisioning_mode}="unmap"
       {% endfor %}
   notify: Apply udev rules
+
+# Page cache read in by read-ahead is charged to the container whose fault
+# triggered it, so a large window inflates every container's memory and makes
+# a binary larger than its memory limit thrash on a cold cache.
+- name: Pin read-ahead on SCSI disks
+  ansible.builtin.copy:
+    dest: /etc/udev/rules.d/60-read-ahead.rules
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]", \
+        ATTR{queue/read_ahead_kb}="{{ storage_tuning_read_ahead_kb }}"
+  notify: Apply udev rules
