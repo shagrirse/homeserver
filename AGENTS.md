@@ -13,7 +13,7 @@ Single source of truth for a homeserver k3s cluster (a Raspberry Pi 5 server plu
 ## Repo map
 - `provision/`: Ansible for the nodes (OS, k3s, Flux install).
 - `kubernetes/cluster/`: Flux entry point; `flux-system/flux-instance.yaml` defines Flux, `infrastructure.yaml` orders the platform layers.
-- `kubernetes/infrastructure/`: `controllers/` (Traefik, cert-manager), then `configs/` (Gateway, issuers, wildcard cert, cloudflared).
+- `kubernetes/infrastructure/`: `controllers/` (Traefik, cert-manager, external-dns, observability), then `configs/` (Gateway, issuers, wildcard cert, cloudflared).
 - `kubernetes/apps/`: one directory per app (`pihole/`), applied by the `apps` Flux Kustomization after the platform layers.
 - `tailscale/`: tailnet policy, applied by `.github/workflows/`.
 - `templates/app/`: skeleton for `kubernetes/apps/<app>/`.

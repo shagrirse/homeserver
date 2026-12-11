@@ -158,7 +158,7 @@ ssh ubuntu@<address>
 
 ## Rebuilding the VM
 
-Volumes on the worker live in the VM's disk and are lost; restore them from backups ([ADR 0014](../adr/0014-backups.md)).
+Volumes on the worker live in the VM's disk and are lost with it.
 
 ```sh
 kubectl drain worker1 --ignore-daemonsets --delete-emptydir-data

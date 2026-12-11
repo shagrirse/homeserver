@@ -1,6 +1,6 @@
 # 0013. Alerting: SLO burn rates and hard-down pages to Telegram
 
-- Status: Accepted
+- Status: Proposed
 - Date: 2026-11-21
 
 ## Context
@@ -10,10 +10,10 @@
 ## Decision
 
 - Grafana Alerting runs in the self-hosted Grafana against VictoriaMetrics, with rules provisioned from files in git.
-- Pages go to Telegram: public site hard down (3 consecutive Synthetic Monitoring probe failures, fired from Grafana Cloud so it survives a dead node), public site fast burn (2% of budget in 1 h, multiwindow), all Kustomizations not Ready for 15 minutes, and per-route tailnet app hard down once apps exist.
+- Pages go to Telegram: public site hard down (3 consecutive Synthetic Monitoring probe failures, fired from Grafana Cloud so it survives a dead node), public site fast burn (2% of budget in 1 h, multiwindow), all Kustomizations not Ready for 15 minutes, and per-route tailnet app hard down.
 - Tickets stay quiet in Grafana: slow burns on all four SLOs (10% of budget in 3 days), node disk over 80%, RAM pressure, wildcard certificate expiring within 14 days, backup job failures, and observability storage headroom.
 - Low-traffic routes get no error-rate alerts; consecutive probe failures replace statistics where samples are too small.
-- Synthetic Monitoring checks are configured in the Grafana Cloud console and move into OpenTofu when Cloudflare and Tailscale IaC lands.
+- Synthetic Monitoring checks are configured in the Grafana Cloud console.
 
 ## Alternatives considered
 
