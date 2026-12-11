@@ -16,5 +16,5 @@
 - name: Apply udev rules
   ansible.builtin.shell: >-
     udevadm control --reload &&
-    udevadm trigger --subsystem-match=scsi_disk --subsystem-match=block --action=change
+    udevadm trigger --subsystem-match=block --sysname-match='sd[a-z]' --action=change
   changed_when: true
