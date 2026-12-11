@@ -6,6 +6,10 @@ default:
 lint:
     pre-commit run --all-files
 
+# Render the Flux manifests and validate them against their schemas (needs flate and kubeconform)
+validate:
+    scripts/manifests/validate.sh
+
 # Scan the full git history for secrets
 scan-history:
     git fetch origin '+refs/pull/*/head:refs/remotes/origin/pr/*'

@@ -24,7 +24,7 @@ GitHub custom secret-scanning patterns are not available on user-owned repositor
 
 - **Secret checks only in CI**: smallest, but the linters stay skippable locally and a leak is public before CI runs.
 - **Secrets-only CI, no other hooks**: leaves yamllint and ansible-lint skippable, and the merge gate would not cover them.
-- **Full manifest validation (kustomize build, kubeconform) in the same change**: the secret gate would wait on the hardest part, since several HelmReleases and substituted Kustomizations need rendering. It is a separate piece of work.
+- **Full manifest validation (kustomize build, kubeconform) in the same change**: the secret gate would wait on the hardest part, since several HelmReleases and substituted Kustomizations need rendering. It is decided separately in [0018](0018-manifest-validation.md).
 
 ## Consequences
 

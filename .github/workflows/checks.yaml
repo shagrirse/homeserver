@@ -1,7 +1,8 @@
 # Runs the repo's checks on every pull request: the pre-push secret scans and
 # the SOPS encryption check over each commit of the PR, a scan of the PR title,
 # description, branch name and squashed diff, then every pre-commit hook over the
-# tree, after a self-test of the secret scripts. The
+# tree, after a self-test of the secret scripts, and finally renders and
+# schema-validates the Kubernetes manifests (scripts/manifests/validate.sh). The
 # redaction rules come from the GITLEAKS_CONFIG_TOML Actions secret, and the
 # scripts fail when they are missing. See docs/runbooks/secrets.md.
 name: Checks
@@ -83,3 +84,23 @@ jobs:
         env:
           SKIP: gitleaks
         run: pre-commit run --all-files --show-diff-on-failure
+
+      - name: Install flate and kubeconform
+        env:
+          FLATE_VERSION: 0.8.2
+          FLATE_SHA256: 04ace7eae3a7f4ed3b3636ce08aeb5f5146866476501005c820efbde0656f2a17
+          KUBECONFORM_VERSION: 0.8.0
+          KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          cd "$RUNNER_TEMP"
+          curl -fsSLo flate.tar.gz "https://github.com/home-operations/flate/releases/download/v${FLATE_VERSION}/flate_${FLATE_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLo kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          printf '%s  flate.tar.gz\n%s  kubeconform.tar.gz\n' "$FLATE_SHA256" "$KUBECONFORM_SHA256" | sha256sum --check
+          tar -xzf flate.tar.gz -C "$bin" flate
+          tar -xzf kubeconform.tar.gz -C "$bin" kubeconform
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Validate the Kubernetes manifests
+        run: scripts/manifests/validate.sh
