@@ -12,7 +12,7 @@ The inventory groups decide what each host gets: `k3s_server` holds the Pi, `k3s
 | --- | --- | --- |
 | `base` | all | Hostname, timezone, apt upgrade, automatic security updates, node resolves through its upstream servers with the resolved stub off (kernels need a manual reboot, see [kernel-updates.md](kernel-updates.md)) |
 | `rpi_eeprom` | `raspberry_pi` | Boot order NVMe, then USB, then SD |
-| `storage_tuning` | `raspberry_pi` | `noatime` root, zram swap, journal kept in RAM, TRIM on USB SSDs |
+| `storage_tuning` | `raspberry_pi` | `noatime` root, zram swap, journal kept in RAM, TRIM on USB SSDs, 128 KiB read-ahead on SCSI disks |
 | `tailscale` | all | Installs Tailscale, joins the tailnet, keeps the node off tailnet DNS |
 | `hardening` | all | Key-only SSH, ufw deny-by-default (SSH from the LAN, everything on `tailscale0`) |
 | `k3s` | all | Checks memory cgroups, memory reserved for the host, node address and flannel on `tailscale0`, k3s waits for tailscaled at boot. Server: k3s without Traefik, volumes under `/srv/k8s`, the agent bootstrap token, ServiceLB label. Agents: join with the bootstrap token pinned to the cluster CA, `homeserver/pool=apps` label and taint |
