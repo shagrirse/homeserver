@@ -120,6 +120,7 @@ findmnt /                       # root is on /dev/sda2, not /dev/mmcblk0p2
 lsusb                           # names the bridge chip (Realtek, ASMedia or JMicron)
 lsusb -t                        # the enclosure shows Driver=uas and 5000M
 lsblk -D /dev/sda               # DISC-GRAN and DISC-MAX non-zero, so TRIM works
+cat /sys/block/sda/queue/read_ahead_kb   # 128, not the 64 MiB the bridge's reported I/O size implies
 sudo fstrim -v /                # reports bytes trimmed, not an error
 vcgencmd get_throttled          # throttled=0x0, so power is sufficient
 sudo dmesg | grep -iE 'uas_eh|reset SuperSpeed|offline|I/O error'   # no output
@@ -127,6 +128,6 @@ sudo dmesg | grep -iE 'uas_eh|reset SuperSpeed|offline|I/O error'   # no output
 
 - `480M` in `lsusb -t` means a USB 2 cable or port.
 - `Driver=usb-storage` instead of `uas` means the kernel disabled UAS for the bridge chip, which is slower and points to a JMicron bridge.
-- Zero discard values mean TRIM is off for the enclosure. The `storage_tuning` role turns it on with a udev rule for the bridges listed in `storage_tuning_trim_usb_bridges`. For a new enclosure, test with `echo unmap | sudo tee /sys/block/sda/device/scsi_disk/*/provisioning_mode` and `sudo fstrim -v /`, then add its `lsusb` ID to that list.
+- Zero discard values mean TRIM is off for the enclosure. The `storage_tuning` role turns it on with a udev rule for the bridges listed in `storage_tuning_trim_usb_bridges`. For a new enclosure, test with `echo unmap | sudo tee /sys/block/sda/device/scsi_disk/*/provisioning_mode` and `sudo fstrim -v /`, then add its `lsusb` ID to that list. That write also raises read-ahead back to twice the bridge's reported I/O size; `sudo udevadm trigger --subsystem-match=block --sysname-match=sda --action=change` reapplies the role's rule.
 
 Run the `dmesg` check again after a few days of normal load. Repeated resets point to the bridge chip, power or cable.

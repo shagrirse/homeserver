@@ -50,16 +50,31 @@
       RuntimeMaxUse={{ storage_tuning_journal_max_use }}
   notify: Restart journald
 
-- name: Enable TRIM on USB SSD enclosures
+- name: Remove the TRIM-only udev rule
+  ansible.builtin.file:
+    path: /etc/udev/rules.d/60-usb-ssd-trim.rules
+    state: absent
+  notify: Apply udev rules
+
+# Both settings are written from the disk's own block event, TRIM first.
+# Writing provisioning_mode makes the kernel re-derive read-ahead from the
+# disk's reported optimal I/O size, so a separate event racing it could undo
+# the read-ahead setting. RUN commands execute in the order listed.
+# Page cache read in by read-ahead is charged to the container whose fault
+# triggered it, so a large window inflates every container's memory and makes
+# a binary larger than its memory limit thrash on a cold cache.
+- name: Enable TRIM and pin read-ahead on SCSI disks
   ansible.builtin.copy:
-    dest: /etc/udev/rules.d/60-usb-ssd-trim.rules
+    dest: /etc/udev/rules.d/60-usb-ssd.rules
     owner: root
     group: root
     mode: "0644"
     content: |
       {% for bridge in storage_tuning_trim_usb_bridges %}
-      ACTION=="add|change", SUBSYSTEM=="scsi_disk", \
+      ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]", \
         ATTRS{idVendor}=="{{ bridge.vendor }}", ATTRS{idProduct}=="{{ bridge.product }}", \
-        ATTR{provisioning_mode}="unmap"
+        RUN+="/bin/sh -c 'echo unmap > /sys%p/device/scsi_disk/*/provisioning_mode'"
       {% endfor %}
+      ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]", \
+        RUN+="/bin/sh -c 'echo {{ storage_tuning_read_ahead_kb }} > /sys%p/queue/read_ahead_kb'"
   notify: Apply udev rules
