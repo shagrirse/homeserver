@@ -60,6 +60,8 @@
 # Writing provisioning_mode makes the kernel re-derive read-ahead from the
 # disk's reported optimal I/O size, so a separate event racing it could undo
 # the read-ahead setting. RUN commands execute in the order listed.
+# /bin/sh does not expand a glob in a redirect target, so tee takes the
+# scsi_disk/*/ path as an argument instead.
 # Page cache read in by read-ahead is charged to the container whose fault
 # triggered it, so a large window inflates every container's memory and makes
 # a binary larger than its memory limit thrash on a cold cache.
@@ -73,7 +75,7 @@
       {% for bridge in storage_tuning_trim_usb_bridges %}
       ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]", \
         ATTRS{idVendor}=="{{ bridge.vendor }}", ATTRS{idProduct}=="{{ bridge.product }}", \
-        RUN+="/bin/sh -c 'echo unmap > /sys%p/device/scsi_disk/*/provisioning_mode'"
+        RUN+="/bin/sh -c 'echo unmap | /usr/bin/tee /sys%p/device/scsi_disk/*/provisioning_mode'"
       {% endfor %}
       ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]", \
         RUN+="/bin/sh -c 'echo {{ storage_tuning_read_ahead_kb }} > /sys%p/queue/read_ahead_kb'"
