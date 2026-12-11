@@ -36,7 +36,7 @@ A two-node k3s cluster at home, a Raspberry Pi 5 and a worker VM on a mini PC, r
 flowchart LR
   branch[Branch drafted] --> hooks{"Pre-commit and pre-push hooks:<br/>gitleaks, yamllint, ansible-lint,<br/>SOPS encryption"}
   hooks -->|pass| pr[Pull request]
-  pr --> checks{"CI: the same hooks, plus a<br/>scan of the PR text and diff"}
+  pr --> checks{"CI: the same hooks, plus a gitleaks<br/>scan of the PR title, body,<br/>branch name and squashed diff"}
   checks -->|pass| main[Squash merge<br/>to main]
   main --> flux[Flux reconciles<br/>the cluster]
   main -.->|tailscale/ changed| policy[Workflow applies<br/>the tailnet policy]
