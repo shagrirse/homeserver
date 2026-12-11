@@ -6,6 +6,7 @@ The public entry point. cloudflared dials out to Cloudflare over a named tunnel 
 - Rules point at Traefik's Service on 443 with `originServerName` set to the hostname, so cloudflared verifies the wildcard certificate.
 - cloudflared reaches Traefik through the cluster network, so the Service's tailnet-only source ranges do not apply to it.
 - [dnsendpoint.yaml](dnsendpoint.yaml) holds the DNS record for each public hostname, so the allow list and its records change together.
+- The tunnel uses HTTP/2 over TCP (`protocol: http2`). QUIC needs UDP egress to Cloudflare, which this network does not pass, and under the default `auto` cloudflared spent about three minutes on QUIC after each start before falling back, with the tunnel down meanwhile.
 - `secret.sops.yaml` holds the tunnel credentials. Flux substitution is disabled on it.
 
 ## Creating the tunnel

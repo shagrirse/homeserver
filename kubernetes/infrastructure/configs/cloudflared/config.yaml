@@ -11,5 +11,9 @@ tunnel: ${TUNNEL_ID}
 credentials-file: /etc/cloudflared/credentials/credentials.json
 metrics: 0.0.0.0:2000
 no-autoupdate: true
+# QUIC needs UDP egress to the edge, which this network does not pass;
+# under the default `auto` every start spends minutes on QUIC before
+# falling back to HTTP/2 over TCP.
+protocol: http2
 ingress:
   - service: http_status:404
