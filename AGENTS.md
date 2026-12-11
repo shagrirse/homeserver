@@ -25,7 +25,7 @@ Single source of truth for a homeserver k3s cluster (a Raspberry Pi 5 server plu
 - It owns its namespace, sets requests and limits, defines probes, and is exposed only by an HTTPRoute on the shared Gateway ([Traefik](kubernetes/infrastructure/controllers/traefik/README.md)); non-HTTP ports need an ADR (see [0016](docs/adr/0016-pihole-tailnet-dns.md)).
 - Heavier apps run on the apps worker by tolerating and selecting `homeserver/pool`, as the template does; platform services stay on the Pi ([0017](docs/adr/0017-worker-vm.md)).
 ## Commands
-- `just lint`: all pre-commit checks. `just scan-history`: gitleaks over full history.
+- `just lint`: all pre-commit checks. `just validate`: render and schema-check the Flux manifests ([0018](docs/adr/0018-manifest-validation.md)). `just scan-history`: gitleaks over full history.
 - `just provision-deps` / `provision-check` / `provision` / `kubeconfig`: node provisioning ([runbook](docs/runbooks/provision-node.md)).
 ## Docs
 - Runbooks: [secrets](docs/runbooks/secrets.md), [Flux](docs/runbooks/maintain-flux.md), [kernel updates](docs/runbooks/kernel-updates.md), [tailnet policy](docs/runbooks/tailscale-policy.md), [secret leak](docs/runbooks/secret-leak.md), [tailnet DNS](docs/runbooks/tailnet-dns.md), [worker VM](docs/runbooks/worker-vm.md). Decisions: [ADRs](docs/adr/README.md).

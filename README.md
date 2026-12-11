@@ -36,7 +36,7 @@ A two-node k3s cluster at home, a Raspberry Pi 5 and a worker VM on a mini PC, r
 flowchart LR
   branch[Branch drafted] --> hooks{"Pre-commit and pre-push hooks:<br/>gitleaks, yamllint, ansible-lint,<br/>SOPS encryption"}
   hooks -->|pass| pr[Pull request]
-  pr --> checks{"CI: the same hooks, plus a gitleaks<br/>scan of the PR title, body,<br/>branch name and squashed diff"}
+  pr --> checks{"CI: the same hooks, a gitleaks scan<br/>of the PR title, body, branch name<br/>and squashed diff, and manifest<br/>rendering and schema validation"}
   checks -->|pass| main[Squash merge<br/>to main]
   main --> flux[Flux reconciles<br/>the cluster]
   main -.->|tailscale/ changed| policy[Workflow applies<br/>the tailnet policy]
@@ -44,7 +44,7 @@ flowchart LR
 
 [`AGENTS.md`](AGENTS.md) gives coding agents the repo's conventions, and [`.claude/settings.json`](.claude/settings.json) denies them cluster writes, SOPS decryption, Secret reads and the age key, so the cluster changes only through merged pull requests.
 
-`just` lists the tasks: `just lint` runs every pre-commit check, and `just provision-check` dry-runs the node provisioning ([runbook](docs/runbooks/provision-node.md)).
+`just` lists the tasks: `just lint` runs every pre-commit check, `just validate` renders the Flux manifests and checks them against their schemas, and `just provision-check` dry-runs the node provisioning ([runbook](docs/runbooks/provision-node.md)).
 
 ## License
 

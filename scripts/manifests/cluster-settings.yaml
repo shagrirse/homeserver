@@ -1,0 +1,14 @@
+# Placeholder values for the variables Flux substitutes from the encrypted
+# kubernetes/cluster/cluster-settings.sops.yaml, so validate.sh can render
+# manifests without decrypting it. Keep the keys in step with that file.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cluster-settings
+  namespace: flux-system
+stringData:
+  DOMAIN: example.com
+  DNS_ZONE_ID: 00000000000000000000000000000000
+  ACME_EMAIL: admin@example.com
+  TUNNEL_ID: 00000000-0000-0000-0000-000000000000
+  TAILNET_IP: 100.64.0.1
