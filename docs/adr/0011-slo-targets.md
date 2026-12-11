@@ -5,7 +5,7 @@
 
 ## Context
 
-The platform layer is live (Traefik, cert-manager, cloudflared) and the first app is next. Before telemetry exists, agree what "working" means for the people who use the system, so the monitoring stack measures those things instead of whatever is easy to scrape. Targets are reviewed monthly against telemetry and tuned when a journey's reality changes.
+Monitoring should measure what "working" means for the people who use the system rather than whatever is easy to scrape, so the targets are set first and the telemetry is built to measure them. Targets are reviewed monthly against telemetry and tuned when a journey's reality changes.
 
 ## Decision
 

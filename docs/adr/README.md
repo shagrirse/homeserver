@@ -16,8 +16,8 @@ One short record per architectural decision, numbered in order. Copy [template.m
 | [0010](0010-cloudflare-tunnel.md) | Public access through a Cloudflare Tunnel, with DNS records in git | Accepted |
 | [0011](0011-slo-targets.md) | Service level objectives | Accepted |
 | [0012](0012-observability-stack.md) | Observability stack: Alloy into VictoriaMetrics, VictoriaLogs and Grafana | Accepted |
-| [0013](0013-alerting.md) | Alerting: SLO burn rates and hard-down pages to Telegram | Accepted |
-| [0014](0014-backups.md) | Backups: restic into Cloudflare R2 with tested restores | Accepted |
+| [0013](0013-alerting.md) | Alerting: SLO burn rates and hard-down pages to Telegram | Proposed |
+| [0014](0014-backups.md) | Backups: restic into Cloudflare R2 with tested restores | Proposed |
 | [0015](0015-secret-checks.md) | Layered secret checks with a squash-only protected main | Accepted |
 | [0016](0016-pihole-tailnet-dns.md) | Pi-hole as the tailnet nameserver | Accepted |
 | [0017](0017-worker-vm.md) | Worker node in a KVM VM on the mini PC | Accepted |

@@ -20,10 +20,10 @@ The platform layer is live and [0011](0011-slo-targets.md) defines four SLOs tha
 
 - **vmagent + Vector**: comparable RAM, but vmagent has no native ServiceMonitor discovery without an operator, so scrape configs would be hand-maintained per app. Promtail, the other usual log agent, is deprecated.
 - **In-cluster blackbox_exporter for the public path**: no external account, but the probe shares the home uplink, so an ISP outage blinds the probe and the site together.
-- **Prometheus + Loki**: heavier TSDB, and VictoriaMetrics was already chosen for the plan.
+- **Prometheus + Loki**: a heavier TSDB and log store for the same job, on a node where RAM is the scarcest resource.
 
 ## Consequences
 
-- The stack costs roughly 1.5 GB of the 8 GB node budget; capacity is tracked as a budget, see the node's memory tickets.
+- The stack's memory limits on the Pi add up to about 2.7 GiB of its 8 GB, with Alloy's 1 GiB the largest share (see the [observability README](../../kubernetes/infrastructure/controllers/observability/README.md) for why); Alloy takes the same again on each other node.
 - Apps self-declare their scrape endpoints through ServiceMonitor CRDs and are picked up without agent changes.
 - Self-hosted alerting dies with the node; the hosted probe carries the external, node-independent signal.
