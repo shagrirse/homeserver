@@ -29,7 +29,7 @@ The Pi 5 (8 GB) runs the platform: Traefik, cert-manager, cloudflared, the obser
 
 ## Consequences
 
-- k3s on each node starts only once `tailscale0` has its address. Its unit orders after `tailscaled` and restarts until Tailscale is up, so a Tailscale failure at boot keeps the node's k3s down, including the public site on the Pi.
+- k3s on each node starts only once `tailscale0` has its address. Its unit orders after `tailscaled` and restarts until Tailscale is up, so a Tailscale failure at boot keeps the node's k3s down, and with it everything the node serves.
 - Whoever holds the bootstrap token, so whoever controls a worker, can register another node without the taint. Pods without a node selector could then be scheduled there, with the Secrets they mount.
 - A rebuilt server has a new cluster CA, so every agent is provisioned again afterwards to pin its hash.
 - The worker goes `NotReady` while the desktop reboots. That is expected and does not page; SLOs and alerts stay as in [0011](0011-slo-targets.md) and [0013](0013-alerting.md).
