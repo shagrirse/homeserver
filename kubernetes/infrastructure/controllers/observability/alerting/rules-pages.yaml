@@ -1,0 +1,156 @@
+# Pages: a user-facing failure, or the telemetry every other rule depends on.
+# Each query returns one series per object in every state (0 or 1 rather than
+# no series when healthy), so KeepLast holds the current state while
+# telemetry is missing instead of raising DatasourceNoData alerts; P3 and the
+# heartbeat report the missing telemetry.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: pages
+    folder: Homeserver
+    interval: 30s
+    rules:
+      - uid: p1-flux-kustomization-not-ready
+        title: FluxKustomizationNotReady
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max by (exported_namespace, name) (flux_resource_info{kind="Kustomization", suspended="False", ready!="True"})
+                or max by (exported_namespace, name) (flux_resource_info{kind="Kustomization", suspended="False"}) * 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 15m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: page
+          rule: P1
+        annotations:
+          summary: Kustomization {{ $labels.exported_namespace }}/{{ $labels.name }} has not been Ready for 15 minutes
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p1-flux-kustomization-not-ready
+          dashboard_url: https://grafana.${DOMAIN}/d/flux
+      - uid: p2-tailnet-route-down
+        title: TailnetRouteDown
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # The probes run every 30s: a maximum of 0 over 90s is three
+              # consecutive failures.
+              expr: max by (job, instance) (max_over_time(probe_success{job=~"integrations/blackbox/.+"}[90s]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        for: 0s
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: page
+          rule: P2
+        annotations:
+          summary: '{{ $labels.instance }} failed three consecutive probes'
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p2-tailnet-route-down
+          dashboard_url: https://grafana.${DOMAIN}/d/slo
+      - uid: p3-telemetry-missing
+        title: TelemetryMissing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # 1 per scrape job with every target up; 0 when a target is down
+              # or the job, scraped at some point in the last day, has no
+              # current samples at all.
+              expr: >-
+                min by (job) (up)
+                or on (job) count by (job) (last_over_time(up[1d])) * 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        for: 5m
+        # No samples at all is the whole pipeline down, which the heartbeat
+        # reports. A failing query is VictoriaMetrics down: Grafana raises a
+        # DatasourceError alert, which pages.
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: page
+          rule: P3
+        annotations:
+          summary: Scrape job {{ $labels.job }} has a target down or no current samples
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p3-telemetry-missing
+          dashboard_url: https://grafana.${DOMAIN}/d/node
+      - uid: p4-node-not-ready
+        title: NodeNotReady
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: max by (node) (kube_node_status_condition{condition="Ready", status="true"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        for: 5m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: page
+          rule: P4
+        annotations:
+          summary: Node {{ $labels.node }} has not been Ready for 5 minutes
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p4-node-not-ready
+          dashboard_url: https://grafana.${DOMAIN}/d/node

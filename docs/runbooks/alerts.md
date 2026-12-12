@@ -1,0 +1,200 @@
+# Respond to alerts
+
+Every alert rule in [`alerting/`](../../kubernetes/infrastructure/controllers/observability/alerting/) has a section here: what it means, what to check first, and the usual fix. Each alert links to its section (`runbook_url`) and to a Grafana dashboard (`dashboard_url`). The links point to GitHub, so this page still opens when the tailnet or the cluster is down. [ADR 0013](../adr/0013-alerting.md) records the design.
+
+## How alerts reach you
+
+Grafana on the Pi evaluates the rules against VictoriaMetrics and sends them to a Telegram forum group through one bot:
+
+| Severity | Topic | Grouping | Repeats | Overnight (22:00-08:00) |
+| --- | --- | --- | --- | --- |
+| Page (P1-P4) | Pages | one message per rule, listing every affected object, after 30 seconds | every 4 hours | sent, except P1 |
+| Ticket (T1-T8) | Tickets | one message per alert | every 24 hours | held until 08:00 |
+| `DatasourceError` and `DatasourceNoData` | Pages | one message per rule | every 4 hours | sent |
+| `NotificationsFailing` | Pages | one message per integration | every 4 hours | sent |
+| `Watchdog` | none | | | |
+
+A page is answered within 30 minutes while you are awake; overnight it is best effort. Grafana resends a page every 4 hours until it resolves or is silenced. A resolved alert sends a `RESOLVED` message to the same topic.
+
+## Silences
+
+Silence alerts before planned work that will trip them, such as a reboot ([kernel updates](kernel-updates.md)) or removing a scrape target. In Grafana, open Alerting, Silences, New silence, match on `alertname` or on the object's label (for example `node=pi`), and set an end time a little after the work should finish. Silences are stored on Grafana's volume, so they survive a Grafana restart or a node reboot.
+
+## Tests and drills
+
+- Monthly: press Test on the `telegram-pages` and `telegram-tickets` contact points in Grafana (Alerting, Contact points) and confirm a message arrives in each topic.
+- Quarterly, and before a new node or a public site goes live, run one drill per page and confirm the Telegram message arrives:
+  - P2 with DNS: scale Pi-hole to 0 replicas with the phone on the tailnet and its DNS override on. The page must arrive while the phone has no tailnet DNS.
+  - P1: merge a Kustomization that fails to build on a test branch, then revert it.
+  - P3: remove a scrape target from the Alloy config, then restore it.
+  - P4: on a cluster with an agent node, stop `k3s-agent` on it.
+
+## P1: Flux Kustomization not Ready
+
+A Flux Kustomization that is not suspended has not been Ready for 15 minutes, so changes merged to `main` are not reaching the cluster, or a release failed and rolled back. Muted 22:00-08:00: if apps still serve, it can wait for the morning, and P2 pages for anything users notice.
+
+First checks:
+
+```sh
+flux get kustomizations -A
+flux get helmreleases -A
+kubectl -n flux-system describe kustomization <name>
+```
+
+Usual fix: the Ready condition's message names the failing object. A build or validation error needs a fix PR (`just validate` reproduces most of them locally). A HelmRelease that failed its upgrade shows the reason in `flux get helmreleases`; fix the values in a PR. A dependency that is not Ready (`dependsOn`) clears once the dependency does. See [maintain Flux](maintain-flux.md) for the Flux installation itself.
+
+## P2: Tailnet route down
+
+A blackbox probe failed three times in a row (90 seconds). `instance` names the target: an HTTPRoute hostname, probed over HTTPS through Traefik's Service, the Gateway and the wildcard certificate, or Pi-hole's DNS Service, which is the tailnet's only nameserver ([ADR 0016](../adr/0016-pihole-tailnet-dns.md)). Several routes failing together arrive as one message and usually share a cause: Traefik, the certificate or the node.
+
+First checks:
+
+```sh
+kubectl get pods -A -o wide | grep -v Running
+kubectl -n traefik get pods
+kubectl get httproutes -A
+kubectl -n <app namespace> get pods
+kubectl -n <app namespace> logs deploy/<app> --tail=100
+```
+
+The SLO dashboard's probe panels show when the target started failing.
+
+Usual fix: an app pod not Ready (look at its events and logs), Traefik down (P1 or T6 usually fire too), or for `pihole-dns` an FTL that stopped answering while the web UI still runs; deleting the pod (`kubectl -n pihole delete pod -l app.kubernetes.io/name=pihole`) makes the Deployment start a fresh one. While tailnet DNS is down your devices cannot resolve names: turn off Override DNS servers in the Tailscale admin console until Pi-hole answers again ([tailnet DNS](tailnet-dns.md)).
+
+## P3: Telemetry missing
+
+A scrape job has a target that has been down for 5 minutes, or a job that had samples in the last day has none now. Every other rule needs this telemetry, so alerts that depend on the job hold their last state until it returns.
+
+First checks: the `job` label names the scrape job. On the Node dashboard, "Scrape targets down" shows the targets with `up == 0`.
+
+```sh
+kubectl -n observability get pods
+kubectl -n observability logs ds/alloy --tail=100
+kubectl -n <namespace of the job> get pods
+```
+
+Usual fix: the target's pod is crash looping or gone (fix the workload), or Alloy is stalled (see the Alloy memory notes in the [observability README](../../kubernetes/infrastructure/controllers/observability/README.md)). A job removed on purpose, such as an app taken out of the cluster, fires this for a day: silence it on `job` for 24 hours. If every job fires at once, VictoriaMetrics or Alloy as a whole is down. `DatasourceError` on this rule means Grafana cannot query VictoriaMetrics at all: check `kubectl -n observability get pods` and the VictoriaMetrics pod's logs.
+
+## P4: Node not Ready
+
+A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting, which the dead-man switch reports.
+
+First checks:
+
+```sh
+kubectl get nodes -o wide
+kubectl describe node <node>
+tailscale ping <node>
+```
+
+Usual fix: for the worker VM see [worker VM](worker-vm.md); restart `k3s-agent`, or the VM, from the mini PC. A node that is back but NotReady usually shows the reason in its conditions (disk or memory pressure, network plugin not ready).
+
+## T1: SLO slow burn
+
+SLO 3 (tailnet routes, from the probes) or SLO 4 (Flux Kustomizations Ready) spent more than 10% of its 28-day error budget in the last 3 days, and is still burning over the last 6 hours. The `slo` label names it (`tailnet-routes` or `flux-ready`).
+
+First checks: the SLO dashboard shows the SLI per sample and the burn rates. For `tailnet-routes`, the probe panels show which target fails; for `flux-ready`, the Flux dashboard shows which Kustomization is not Ready.
+
+Usual fix: find and fix the repeated cause (a flapping app, a slow node, a release that keeps failing). If the budget runs out, T7 fires and [ADR 0011](../adr/0011-slo-targets.md)'s policy applies.
+
+## T2: Node disk filling
+
+A node filesystem has been more than 80% full for 15 minutes. local-path PVCs live on the root filesystem and do not enforce their sizes, so this is the limit for every volume on the node.
+
+First checks: the Node dashboard's "Disk used by mount". On the node:
+
+```sh
+sudo du -xh --max-depth=2 /var/lib | sort -h | tail
+sudo k3s crictl images
+sudo journalctl --disk-usage
+```
+
+Usual fix: prune unused images (`sudo k3s crictl rmi --prune`), shrink a store that outgrew its budget (T5), or move the workload to the worker.
+
+## T3: Node memory pressure
+
+Tasks on a node waited on memory (PSI "some") more than 10% of the time over 15 minutes, for 15 minutes. Normal running stays under 3%. The node is reclaiming page cache or swapping, and everything on it slows down.
+
+First checks: the Node dashboard's "Memory used" and the pod memory panel, and major page faults per container:
+
+```promql
+topk(5, sum by (namespace, pod) (rate(container_memory_failures_total{failure_type="pgmajfault", scope="container"}[5m])))
+```
+
+Usual fix: a container sized too small for its page cache rereads its files from disk (see the Alloy memory notes in the observability README); raise its limit. A new workload that pushes the node over: lower its limit, or move it to the worker.
+
+## T4: Certificate expiring
+
+A cert-manager Certificate (the wildcard certificate in `traefik`) expires in less than 14 days. cert-manager renews 30 days before expiry, so renewal has been failing for over two weeks.
+
+First checks:
+
+```sh
+kubectl get certificates -A
+kubectl -n traefik describe certificate wildcard
+kubectl get certificaterequests,orders,challenges -A
+kubectl -n cert-manager logs deploy/cert-manager --tail=100
+```
+
+Usual fix: the DNS-01 challenge failing, usually the Cloudflare API token (revoked, or missing the zone permission). Replace the token in SOPS ([secrets](secrets.md)); cert-manager retries on its own.
+
+## T5: Observability storage over budget
+
+VictoriaMetrics or VictoriaLogs (`store` label) holds more than 80% of the size its PVC claims, for an hour. local-path does not enforce the claim, so the store would keep growing into the root filesystem that every volume shares.
+
+First checks: `vm_data_size_bytes` or `vl_data_size_bytes` over the last weeks, and for VictoriaMetrics the series count (`vm_cache_entries{type="storage/hour_metric_ids"}`) and the newest high-cardinality metrics (VictoriaMetrics' `/api/v1/status/tsdb`).
+
+Usual fix: a cardinality blowup from a new scrape (drop the offending labels or families in Alloy), or a retention that no longer fits; lower the retention or raise the claim in a PR, keeping T2's root disk in view.
+
+## T6: Container crash looping
+
+A container has been in `CrashLoopBackOff` for 15 minutes: it keeps exiting and Kubernetes keeps backing off its restarts.
+
+First checks:
+
+```sh
+kubectl -n <namespace> describe pod <pod>
+kubectl -n <namespace> logs <pod> -c <container> --previous
+```
+
+Usual fix: `OOMKilled` in the last state means the memory limit is too small for the container's peak, including page cache; raise it from measured usage. A configuration error in the previous logs needs a fix PR. A dependency that is down (database, DNS) clears once it is back.
+
+## T7: SLO budget exhausted
+
+An SLO's error ratio over the last 28 days is above 1%: its whole error budget is spent. By [ADR 0011](../adr/0011-slo-targets.md), new apps and infrastructure experiments pause until the SLO recovers.
+
+First checks: the SLO dashboard's budget panel and SLI history show when the budget went. T1 usually fired before.
+
+Usual fix: work on the causes T1 pointed to. The ticket resolves once the 28-day window no longer holds enough bad samples; until then, only reliability work merges.
+
+## T8: external-dns sync stale
+
+external-dns has not completed a sync with Cloudflare for over an hour, for 15 minutes. It syncs every minute, so records declared in git (`DNSEndpoint`s) are no longer reconciled. Records it skips because another owner holds them are not caught by this rule: external-dns skips them silently on every sync. Public hostnames are checked end to end by Synthetic Monitoring.
+
+First checks:
+
+```sh
+kubectl -n external-dns get pods
+kubectl -n external-dns logs deploy/external-dns --tail=100
+kubectl get dnsendpoints -A
+```
+
+Usual fix: a revoked or narrowed Cloudflare API token (403 in the logs): replace it in SOPS. Cloudflare rate limits or an outage clear on their own.
+
+## Watchdog
+
+Always firing while node metrics flow from Alloy through VictoriaMetrics to Grafana's rule evaluation. It sends no notification: its route is muted at all times. If it is not firing, telemetry is not reaching Grafana's rules and no other rule can fire.
+
+First checks: P3 and `DatasourceError` alerts, then the pods in `observability`.
+
+## NotificationsFailing
+
+Grafana gave up delivering notifications to an integration (`integration` label, such as `telegram`) in the last 10 minutes, after its retries. Alerts routed there are not reaching you.
+
+First checks: Grafana's Alerting, Contact points page shows the last delivery error for each contact point, and Grafana's logs show the response:
+
+```sh
+kubectl -n observability logs deploy/grafana | grep -i "notify"
+```
+
+Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the `grafana-alerting` Secret in `secret-alerting.sops.yaml` ([secrets](secrets.md)). Grafana reads it only at start, so once Flux has applied the change, restart Grafana (`kubectl -n observability rollout restart deploy/grafana`). This alert itself goes to the Pages topic, so a failure that affects every Telegram message is only visible in Grafana.

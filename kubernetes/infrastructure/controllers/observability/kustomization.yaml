@@ -16,13 +16,29 @@ resources:
   - servicemonitor-flux-operator.yaml
   - httproute.yaml
   - secret.sops.yaml
-# Dashboards live in git. The name carries no content hash so the Grafana
-# HelmRelease can reference it; Grafana re-reads the mounted files itself.
-generatorOptions:
-  disableNameSuffixHash: true
+  - secret-alerting.sops.yaml
 configMapGenerator:
+  # Dashboards live in git. The name carries no content hash so the Grafana
+  # HelmRelease can reference it; Grafana re-reads the mounted files itself.
   - name: grafana-dashboards
+    options:
+      disableNameSuffixHash: true
     files:
       - dashboards/node.json
       - dashboards/flux.json
       - dashboards/traefik.json
+      - dashboards/slo.json
+  # Grafana reads alerting provisioning only at start. The name carries a
+  # content hash, which kustomizeconfig.yaml writes into the Grafana
+  # HelmRelease, so a changed file rolls Grafana.
+  - name: grafana-alerting
+    files:
+      - alerting/contact-points.yaml
+      - alerting/policies.yaml
+      - alerting/templates.yaml
+      - alerting/rules-pages.yaml
+      - alerting/rules-tickets.yaml
+      - alerting/rules-slo.yaml
+      - alerting/rules-pipeline.yaml
+configurations:
+  - kustomizeconfig.yaml

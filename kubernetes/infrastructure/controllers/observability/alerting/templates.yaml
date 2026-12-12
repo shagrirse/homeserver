@@ -1,0 +1,27 @@
+# Notification templates. Grafana does not substitute environment variables
+# in template content, so $-prefixed template variables need no escaping.
+apiVersion: 1
+templates:
+  - orgId: 1
+    name: homeserver
+    template: |
+      {{ define "homeserver.alert" -}}
+      {{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ with .Labels.rulename }} on {{ . }}{{ end }}{{ with .Annotations.Error }}: {{ . }}{{ end }}{{ end }}
+      {{- end }}
+
+      {{ define "homeserver.telegram" -}}
+      {{ if .Alerts.Firing -}}
+      FIRING: {{ .CommonLabels.alertname }}
+      {{ range .Alerts.Firing }}- {{ template "homeserver.alert" . }}
+      {{ end }}
+      {{- with (index .Alerts.Firing 0).Annotations.runbook_url }}Runbook: {{ . }}
+      {{ end }}
+      {{- with (index .Alerts.Firing 0).Annotations.dashboard_url }}Dashboard: {{ . }}
+      {{ end }}
+      {{- end }}
+      {{- if .Alerts.Resolved }}{{ if .Alerts.Firing }}
+      {{ end }}RESOLVED: {{ .CommonLabels.alertname }}
+      {{ range .Alerts.Resolved }}- {{ template "homeserver.alert" . }}
+      {{ end }}
+      {{- end }}
+      {{- end }}

@@ -20,6 +20,10 @@ uname -r                            # the running kernel
 
 No `/var/run/reboot-required` file means nothing is pending.
 
+## Silence alerts first
+
+A reboot takes every route down, so P2 (tailnet route down) pages within two minutes, and P3 and P4 can follow. In Grafana, open Alerting, Silences, New silence, and match `severity=~page|ticket` until 30 minutes from now. The silence is stored on Grafana's volume, so it holds through the reboot, and it expires on its own, so a node that does not come back still pages. Expire it early once the checks under Verify pass. See [alerts](alerts.md).
+
 ## Reboot
 
 From the workstation:

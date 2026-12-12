@@ -1,0 +1,306 @@
+# Tickets: something to fix within days, never urgent. Routed to the Tickets
+# topic outside quiet hours, once a day per alert. Queries that return no
+# series when healthy (T6's waiting containers) are padded with a 0 series per
+# object, so every rule can hold its state with KeepLast while telemetry is
+# missing.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: tickets
+    folder: Homeserver
+    interval: 1m
+    rules:
+      - uid: t1-slo-slow-burn
+        title: SLOSlowBurn
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: 1 - avg_over_time(slo:sli:ratio_5m[3d])
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: B
+              instant: true
+              expr: 1 - avg_over_time(slo:sli:ratio_5m[6h])
+          # 10% of a 28-day budget of 1% (both SLOs target 99%) spent in 3
+          # days is an error ratio of 0.1 x 0.01 x 28 / 3 = 0.00933 over 3 days.
+          # The 6-hour window must agree, so the ticket resolves soon after
+          # the burn stops.
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: math
+              expression: $A > 0.00933 && $B > 0.00933
+        for: 0s
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: ticket
+          rule: T1
+        annotations:
+          summary: SLO {{ $labels.slo }} spent more than 10% of its 28-day error budget in 3 days
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t1-slo-slow-burn
+          dashboard_url: https://grafana.${DOMAIN}/d/slo
+      - uid: t2-node-disk-filling
+        title: NodeDiskFilling
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max by (instance, mountpoint) (
+                  1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|devtmpfs|ramfs", mountpoint!~"/var/lib/kubelet/.*|/run/.*"}
+                  / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|devtmpfs|ramfs", mountpoint!~"/var/lib/kubelet/.*|/run/.*"}
+                )
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.8]
+        for: 15m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: ticket
+          rule: T2
+        annotations:
+          summary: '{{ $labels.mountpoint }} on {{ $labels.instance }} is more than 80% full'
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t2-node-disk-filling
+          dashboard_url: https://grafana.${DOMAIN}/d/node
+      - uid: t3-node-memory-pressure
+        title: NodeMemoryPressure
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # Share of time at least one task waited on memory (PSI "some").
+              expr: max by (instance) (rate(node_pressure_memory_waiting_seconds_total[15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.1]
+        for: 15m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: ticket
+          rule: T3
+        annotations:
+          summary: Tasks on {{ $labels.instance }} waited on memory more than 10% of the time for 30 minutes
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t3-node-memory-pressure
+          dashboard_url: https://grafana.${DOMAIN}/d/node
+      - uid: t4-certificate-expiring
+        title: CertificateExpiring
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # Days until expiry. cert-manager renews 30 days before.
+              expr: min by (exported_namespace, name) (certmanager_certificate_expiration_timestamp_seconds - time()) / 86400
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [14]
+        for: 0s
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: ticket
+          rule: T4
+        annotations:
+          summary: Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in less than 14 days
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t4-certificate-expiring
+          dashboard_url: https://grafana.${DOMAIN}/d/node
+      - uid: t5-observability-storage-budget
+        title: ObservabilityStorageOverBudget
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # Each store's own data size against the size its PVC claims.
+              # local-path does not enforce the claim and every PVC reports
+              # the root filesystem, so T2 alone would not see one store
+              # outgrowing its share.
+              expr: >-
+                label_replace(sum(vm_data_size_bytes) / scalar(kube_persistentvolumeclaim_resource_requests_storage_bytes{exported_namespace="observability", persistentvolumeclaim="server-volume-victoria-metrics-victoria-metrics-single-server-0"}), "store", "victoria-metrics", "", "")
+                or label_replace(sum(vl_data_size_bytes) / scalar(kube_persistentvolumeclaim_resource_requests_storage_bytes{exported_namespace="observability", persistentvolumeclaim="server-volume-victoria-logs-victoria-logs-single-server-0"}), "store", "victoria-logs", "", "")
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.8]
+        for: 1h
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: ticket
+          rule: T5
+        annotations:
+          summary: '{{ $labels.store }} uses more than 80% of the storage its PVC claims'
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t5-observability-storage-over-budget
+          dashboard_url: https://grafana.${DOMAIN}/d/node
+      - uid: t6-container-crash-looping
+        title: ContainerCrashLooping
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # kube-state-metrics exports a waiting reason only while a
+              # container waits, so every other container gets a 0 series.
+              # Its own namespace label is the scrape target's; the
+              # workload's is exported_namespace.
+              expr: >-
+                max by (namespace, pod, container) (label_replace(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}, "namespace", "$1", "exported_namespace", "(.*)"))
+                or max by (namespace, pod, container) (label_replace(kube_pod_container_info, "namespace", "$1", "exported_namespace", "(.*)")) * 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 15m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: ticket
+          rule: T6
+        annotations:
+          summary: Container {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} has been in CrashLoopBackOff for 15 minutes
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t6-container-crash-looping
+          dashboard_url: https://grafana.${DOMAIN}/d/node
+      - uid: t7-slo-budget-exhausted
+        title: SLOBudgetExhausted
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: 1 - avg_over_time(slo:sli:ratio_5m[28d])
+          # Both SLOs target 99%: an error ratio of 1% over 28 days spends
+          # the whole budget.
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.01]
+        for: 0s
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: ticket
+          rule: T7
+        annotations:
+          summary: SLO {{ $labels.slo }} has spent its whole 28-day error budget
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t7-slo-budget-exhausted
+          dashboard_url: https://grafana.${DOMAIN}/d/slo
+      - uid: t8-external-dns-sync-stale
+        title: ExternalDNSSyncStale
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # external-dns syncs every minute.
+              expr: max by (namespace) (time() - external_dns_controller_last_sync_timestamp_seconds)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [3600]
+        for: 15m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: ticket
+          rule: T8
+        annotations:
+          summary: external-dns has not synced its records with Cloudflare for over an hour
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t8-external-dns-sync-stale
+          dashboard_url: https://grafana.${DOMAIN}/d/node

@@ -1,0 +1,55 @@
+# Recording rules for the SLIs of the two internal SLOs in ADR 0011. Every
+# 5 minutes each writes one sample of slo:sli:ratio_5m to VictoriaMetrics,
+# labelled with its SLO: the share of that 5-minute window the journey was
+# good. avg_over_time over the series is then the SLI for any window, and the
+# SLO dashboard, T1 and T7 read it.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: slo
+    folder: Homeserver
+    interval: 5m
+    rules:
+      # SLO 3: availability across tailnet routes, from the blackbox probes
+      # (every HTTPRoute hostname and Pi-hole DNS), each probe weighted alike.
+      - uid: slo-tailnet-routes
+        title: SLITailnetRoutes
+        record:
+          metric: slo:sli:ratio_5m
+          from: A
+          targetDatasourceUid: victoria-metrics
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: avg(avg_over_time(probe_success{job=~"integrations/blackbox/.+"}[5m]))
+        labels:
+          slo: tailnet-routes
+      # SLO 4: whether every unsuspended Kustomization is Ready at the
+      # 5-minute sample. No Flux series while other telemetry flows counts
+      # as not Ready.
+      - uid: slo-flux-ready
+        title: SLIFluxReady
+        record:
+          metric: slo:sli:ratio_5m
+          from: A
+          targetDatasourceUid: victoria-metrics
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                (count(flux_resource_info{kind="Kustomization", suspended="False", ready="True"}) == bool count(flux_resource_info{kind="Kustomization", suspended="False"}))
+                or on () (vector(0) and on () (count(up) > 0))
+        labels:
+          slo: flux-ready

@@ -1,0 +1,8 @@
+# Lets kustomize rewrite ConfigMap names that the Grafana HelmRelease values
+# refer to, so a generated name with a content hash reaches the Deployment.
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - kind: HelmRelease
+        path: spec/values/extraConfigmapMounts/configMap
