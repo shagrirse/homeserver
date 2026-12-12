@@ -1,8 +1,9 @@
 # Recording rules for the SLIs of the two internal SLOs in ADR 0011. Every
 # 5 minutes each writes one sample of slo:sli:ratio_5m to VictoriaMetrics,
 # labelled with its SLO: the share of that 5-minute window the journey was
-# good. avg_over_time over the series is then the SLI for any window, and the
-# SLO dashboard, T1 and T7 read it.
+# good. The SLO dashboard, T1 and T7 read the series. Grafana runs on the Pi,
+# so no sample is written while the Pi, Grafana or VictoriaMetrics is down,
+# and that time does not count against either SLO.
 apiVersion: 1
 groups:
   - orgId: 1
@@ -12,6 +13,7 @@ groups:
     rules:
       # SLO 3: availability across tailnet routes, from the blackbox probes
       # (every HTTPRoute hostname and Pi-hole DNS), each probe weighted alike.
+      # No probe series while other telemetry flows counts as down.
       - uid: slo-tailnet-routes
         title: SLITailnetRoutes
         record:
@@ -27,7 +29,9 @@ groups:
             model:
               refId: A
               instant: true
-              expr: avg(avg_over_time(probe_success{job=~"integrations/blackbox/.+"}[5m]))
+              expr: >-
+                avg(avg_over_time(probe_success{job=~"integrations/blackbox/.+"}[5m]))
+                or on () (vector(0) and on () (count(up) > 0))
         labels:
           slo: tailnet-routes
       # SLO 4: whether every unsuspended Kustomization is Ready at the

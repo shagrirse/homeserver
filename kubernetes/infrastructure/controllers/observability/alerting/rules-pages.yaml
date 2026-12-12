@@ -70,14 +70,19 @@ groups:
                 - evaluator:
                     type: lt
                     params: [1]
-        for: 0s
+        # Three failures held for 2 minutes, about 3.5 minutes of failing
+        # probes: a blip that heals itself, or Grafana's own restart, does
+        # not page. Firing holds for 5 minutes after the probes pass, so a
+        # flapping route stays one alert.
+        for: 2m
+        keepFiringFor: 5m
         noDataState: KeepLast
         execErrState: KeepLast
         labels:
           severity: page
           rule: P2
         annotations:
-          summary: '{{ $labels.instance }} failed three consecutive probes'
+          summary: '{{ $labels.instance }} has failed every probe for over 3 minutes'
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p2-tailnet-route-down
           dashboard_url: https://grafana.${DOMAIN}/d/slo
       - uid: p3-telemetry-missing
@@ -94,7 +99,8 @@ groups:
               instant: true
               # 1 per scrape job with every target up; 0 when a target is down
               # or the job, scraped at some point in the last day, has no
-              # current samples at all.
+              # current samples at all. A job gone for over a day drops out
+              # and resolves. With Alloy down as a whole, every job fires.
               expr: >-
                 min by (job) (up)
                 or on (job) count by (job) (last_over_time(up[1d])) * 0
@@ -109,9 +115,10 @@ groups:
                     type: lt
                     params: [1]
         for: 5m
-        # No samples at all is the whole pipeline down, which the heartbeat
-        # reports. A failing query is VictoriaMetrics down: Grafana raises a
-        # DatasourceError alert, which pages.
+        # No data means no up sample in the last day. A failing query is
+        # VictoriaMetrics down: Grafana raises a DatasourceError alert, which
+        # pages. Jobs that no page depends on route to the Tickets topic
+        # (policies.yaml).
         noDataState: OK
         execErrState: Error
         labels:

@@ -22,7 +22,10 @@ groups:
             model:
               refId: A
               instant: true
-              expr: 1 - avg_over_time(slo:sli:ratio_5m[3d])
+              # Bad share of the window's 864 five-minute samples. A fixed
+              # denominator keeps a window that holds only a few samples, as
+              # just after the recording rules start, from reading as a burn.
+              expr: (count_over_time(slo:sli:ratio_5m[3d]) - sum_over_time(slo:sli:ratio_5m[3d])) / 864
           - refId: B
             relativeTimeRange:
               from: 600
@@ -31,7 +34,7 @@ groups:
             model:
               refId: B
               instant: true
-              expr: 1 - avg_over_time(slo:sli:ratio_5m[6h])
+              expr: (count_over_time(slo:sli:ratio_5m[6h]) - sum_over_time(slo:sli:ratio_5m[6h])) / 72
           # 10% of a 28-day budget of 1% (both SLOs target 99%) spent in 3
           # days is an error ratio of 0.1 x 0.01 x 28 / 3 = 0.00933 over 3 days.
           # The 6-hour window must agree, so the ticket resolves soon after
@@ -120,7 +123,7 @@ groups:
           severity: ticket
           rule: T3
         annotations:
-          summary: Tasks on {{ $labels.instance }} waited on memory more than 10% of the time for 30 minutes
+          summary: Tasks on {{ $labels.instance }} waited on memory more than 10% of the time over 15 minutes, for 15 minutes
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t3-node-memory-pressure
           dashboard_url: https://grafana.${DOMAIN}/d/node
       - uid: t4-certificate-expiring
@@ -156,7 +159,6 @@ groups:
         annotations:
           summary: Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in less than 14 days
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t4-certificate-expiring
-          dashboard_url: https://grafana.${DOMAIN}/d/node
       - uid: t5-observability-storage-budget
         title: ObservabilityStorageOverBudget
         condition: B
@@ -210,11 +212,13 @@ groups:
               instant: true
               # kube-state-metrics exports a waiting reason only while a
               # container waits, so every other container gets a 0 series.
-              # Its own namespace label is the scrape target's; the
-              # workload's is exported_namespace.
+              # A container that runs for a while between back-offs is not
+              # waiting at every scrape; the 5-minute maximum keeps it
+              # counted. The namespace, pod and container labels name
+              # kube-state-metrics itself; the workload's are exported_*.
               expr: >-
-                max by (namespace, pod, container) (label_replace(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}, "namespace", "$1", "exported_namespace", "(.*)"))
-                or max by (namespace, pod, container) (label_replace(kube_pod_container_info, "namespace", "$1", "exported_namespace", "(.*)")) * 0
+                max by (exported_namespace, exported_pod, exported_container) (max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[5m]))
+                or max by (exported_namespace, exported_pod, exported_container) (kube_pod_container_info) * 0
           - refId: B
             datasourceUid: __expr__
             model:
@@ -232,7 +236,7 @@ groups:
           severity: ticket
           rule: T6
         annotations:
-          summary: Container {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} has been in CrashLoopBackOff for 15 minutes
+          summary: Container {{ $labels.exported_namespace }}/{{ $labels.exported_pod }}/{{ $labels.exported_container }} has been in CrashLoopBackOff for 15 minutes
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t6-container-crash-looping
           dashboard_url: https://grafana.${DOMAIN}/d/node
       - uid: t7-slo-budget-exhausted
@@ -247,7 +251,8 @@ groups:
             model:
               refId: A
               instant: true
-              expr: 1 - avg_over_time(slo:sli:ratio_5m[28d])
+              # Bad share of the window's 8064 five-minute samples, as in T1.
+              expr: (count_over_time(slo:sli:ratio_5m[28d]) - sum_over_time(slo:sli:ratio_5m[28d])) / 8064
           # Both SLOs target 99%: an error ratio of 1% over 28 days spends
           # the whole budget.
           - refId: B
@@ -303,4 +308,3 @@ groups:
         annotations:
           summary: external-dns has not synced its records with Cloudflare for over an hour
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t8-external-dns-sync-stale
-          dashboard_url: https://grafana.${DOMAIN}/d/node

@@ -6,7 +6,7 @@ templates:
     name: homeserver
     template: |
       {{ define "homeserver.alert" -}}
-      {{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ with .Labels.rulename }} on {{ . }}{{ end }}{{ with .Annotations.Error }}: {{ . }}{{ end }}{{ end }}
+      {{ if .Annotations.Error }}{{ .Labels.alertname }}{{ with .Labels.rulename }} on {{ . }}{{ end }}: {{ .Annotations.Error }}{{ else if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ with .Labels.rulename }} on {{ . }}{{ end }}{{ end }}
       {{- end }}
 
       {{ define "homeserver.telegram" -}}

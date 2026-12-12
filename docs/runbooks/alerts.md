@@ -9,12 +9,14 @@ Grafana on the Pi evaluates the rules against VictoriaMetrics and sends them to 
 | Severity | Topic | Grouping | Repeats | Overnight (22:00-08:00) |
 | --- | --- | --- | --- | --- |
 | Page (P1-P4) | Pages | one message per rule, listing every affected object, after 30 seconds | every 4 hours | sent, except P1 |
-| Ticket (T1-T8) | Tickets | one message per alert | every 24 hours | held until 08:00 |
-| `DatasourceError` and `DatasourceNoData` | Pages | one message per rule | every 4 hours | sent |
-| `NotificationsFailing` | Pages | one message per integration | every 4 hours | sent |
+| Ticket (T1-T8), and P3 for a job no page or SLO reads | Tickets | one message per alert | every 24 hours | held until 08:00 |
+| `DatasourceError` and `DatasourceNoData` | Pages | one message | every 4 hours | sent |
+| `NotificationsFailing` | Pages and Tickets | one message per integration | every 4 hours | sent |
 | `Watchdog` | none | | | |
 
 A page is answered within 30 minutes while you are awake; overnight it is best effort. Grafana resends a page every 4 hours until it resolves or is silenced. A resolved alert sends a `RESOLVED` message to the same topic.
+
+Grafana, VictoriaMetrics and Alloy all run on the Pi, and nothing outside the Pi watches them. A dead Pi, a Grafana that does not start (a provisioning file it rejects stops it from starting) or a stalled rule evaluation sends nothing. After planned work on the Pi, check Grafana by hand: it is up and the Watchdog is firing.
 
 ## Silences
 
@@ -25,8 +27,10 @@ Silence alerts before planned work that will trip them, such as a reboot ([kerne
 - Monthly: press Test on the `telegram-pages` and `telegram-tickets` contact points in Grafana (Alerting, Contact points) and confirm a message arrives in each topic.
 - Quarterly, and before a new node or a public site goes live, run one drill per page and confirm the Telegram message arrives:
   - P2 with DNS: scale Pi-hole to 0 replicas with the phone on the tailnet and its DNS override on. The page must arrive while the phone has no tailnet DNS.
-  - P1: merge a Kustomization that fails to build on a test branch, then revert it.
-  - P3: remove a scrape target from the Alloy config, then restore it.
+  - P1: merge to `main` a change that makes one app's Kustomization fail to build (for example a missing file in its `kustomization.yaml`), then revert it. Outside quiet hours the page arrives about 15 minutes after Flux applies it.
+  - P3 as a page: `kubectl -n observability scale deploy/kube-state-metrics --replicas=0`, wait for the page (about 5 minutes), then scale it back to 1. The HelmRelease does not correct the replica count, so it stays at 0 until you restore it.
+  - P3 as a ticket, outside quiet hours: the same with `kubectl -n external-dns scale deploy/external-dns`; the alert arrives in the Tickets topic.
+  - `DatasourceError`: `kubectl -n observability scale sts/victoria-metrics-victoria-metrics-single-server --replicas=0`, wait for the page, then scale it back to 1. Alerts that hold their last state resume once VictoriaMetrics is back.
   - P4: on a cluster with an agent node, stop `k3s-agent` on it.
 
 ## P1: Flux Kustomization not Ready
@@ -45,7 +49,7 @@ Usual fix: the Ready condition's message names the failing object. A build or va
 
 ## P2: Tailnet route down
 
-A blackbox probe failed three times in a row (90 seconds). `instance` names the target: an HTTPRoute hostname, probed over HTTPS through Traefik's Service, the Gateway and the wildcard certificate, or Pi-hole's DNS Service, which is the tailnet's only nameserver ([ADR 0016](../adr/0016-pihole-tailnet-dns.md)). Several routes failing together arrive as one message and usually share a cause: Traefik, the certificate or the node.
+A blackbox probe has failed every attempt for over 3 minutes: three consecutive failures (90 seconds), held for 2 minutes. The alert keeps firing for 5 minutes after the probes pass, so a flapping route stays one alert. `instance` names the target: an HTTPRoute hostname, probed over HTTPS through Traefik's Service, the Gateway and the wildcard certificate, or Pi-hole's DNS Service, which is the tailnet's only nameserver ([ADR 0016](../adr/0016-pihole-tailnet-dns.md)). Several routes failing together arrive as one message and usually share a cause: Traefik, the certificate or the node.
 
 First checks:
 
@@ -63,7 +67,7 @@ Usual fix: an app pod not Ready (look at its events and logs), Traefik down (P1 
 
 ## P3: Telemetry missing
 
-A scrape job has a target that has been down for 5 minutes, or a job that had samples in the last day has none now. Every other rule needs this telemetry, so alerts that depend on the job hold their last state until it returns.
+A scrape job has a target that has been down for 5 minutes, or a job that had samples in the last day has none now. Every other rule needs this telemetry, so alerts that depend on the job hold their last state until it returns. It pages for the jobs that pages and SLOs read (`integrations/*`, `flux-operator`, `kube-state-metrics`, `grafana`); for any other job it arrives in the Tickets topic, held overnight.
 
 First checks: the `job` label names the scrape job. On the Node dashboard, "Scrape targets down" shows the targets with `up == 0`.
 
@@ -73,11 +77,11 @@ kubectl -n observability logs ds/alloy --tail=100
 kubectl -n <namespace of the job> get pods
 ```
 
-Usual fix: the target's pod is crash looping or gone (fix the workload), or Alloy is stalled (see the Alloy memory notes in the [observability README](../../kubernetes/infrastructure/controllers/observability/README.md)). A job removed on purpose, such as an app taken out of the cluster, fires this for a day: silence it on `job` for 24 hours. If every job fires at once, VictoriaMetrics or Alloy as a whole is down. `DatasourceError` on this rule means Grafana cannot query VictoriaMetrics at all: check `kubectl -n observability get pods` and the VictoriaMetrics pod's logs.
+Usual fix: the target's pod is crash looping or gone (fix the workload), or Alloy is stalled (see the Alloy memory notes in the [observability README](../../kubernetes/infrastructure/controllers/observability/README.md)). A job removed on purpose, such as an app taken out of the cluster, fires this for a day and then resolves on its own, though nothing recovered: silence it on `job` for 24 hours. A job that stops for longer than a day drops out of the rule the same way. If every job fires at once, VictoriaMetrics or Alloy as a whole is down. `DatasourceError` on this rule means Grafana cannot query VictoriaMetrics at all: check `kubectl -n observability get pods` and the VictoriaMetrics pod's logs.
 
 ## P4: Node not Ready
 
-A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting, which the dead-man switch reports.
+A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting and sends nothing.
 
 First checks:
 
@@ -96,6 +100,8 @@ SLO 3 (tailnet routes, from the probes) or SLO 4 (Flux Kustomizations Ready) spe
 First checks: the SLO dashboard shows the SLI per sample and the burn rates. For `tailnet-routes`, the probe panels show which target fails; for `flux-ready`, the Flux dashboard shows which Kustomization is not Ready.
 
 Usual fix: find and fix the repeated cause (a flapping app, a slow node, a release that keeps failing). If the budget runs out, T7 fires and [ADR 0011](../adr/0011-slo-targets.md)'s policy applies.
+
+The SLIs are recorded by Grafana on the Pi, so time when the Pi, Grafana or VictoriaMetrics is down has no samples and counts as good. Neither SLO sees a Pi outage.
 
 ## T2: Node disk filling
 
@@ -183,7 +189,7 @@ Usual fix: a revoked or narrowed Cloudflare API token (403 in the logs): replace
 
 ## Watchdog
 
-Always firing while node metrics flow from Alloy through VictoriaMetrics to Grafana's rule evaluation. It sends no notification: its route is muted at all times. If it is not firing, telemetry is not reaching Grafana's rules and no other rule can fire.
+Always firing while node metrics flow from Alloy through VictoriaMetrics to Grafana's rule evaluation. It sends no notification: its route is muted at all times, and nothing outside the Pi reads its state. If it is not firing, telemetry is not reaching Grafana's rules and no other rule can fire.
 
 First checks: P3 and `DatasourceError` alerts, then the pods in `observability`.
 
@@ -197,4 +203,4 @@ First checks: Grafana's Alerting, Contact points page shows the last delivery er
 kubectl -n observability logs deploy/grafana | grep -i "notify"
 ```
 
-Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the `grafana-alerting` Secret in `secret-alerting.sops.yaml` ([secrets](secrets.md)). Grafana reads it only at start, so once Flux has applied the change, restart Grafana (`kubectl -n observability rollout restart deploy/grafana`). This alert itself goes to the Pages topic, so a failure that affects every Telegram message is only visible in Grafana.
+Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the `grafana-alerting` Secret in `secret-alerting.sops.yaml` ([secrets](secrets.md)). Grafana reads it only at start, so once Flux has applied the change, restart Grafana (`kubectl -n observability rollout restart deploy/grafana`). This alert goes to both topics, so a failure in one topic arrives in the other; a failure that affects every Telegram message, such as a revoked token, is only visible in Grafana.

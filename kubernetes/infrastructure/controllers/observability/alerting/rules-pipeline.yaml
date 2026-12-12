@@ -9,7 +9,7 @@ groups:
       # Always firing while node metrics flow from Alloy through
       # VictoriaMetrics to Grafana's rule evaluation. Missing data or a
       # failing query resolves it rather than raising a Datasource alert, so
-      # the dead-man switch stops hearing from it.
+      # its state alone shows whether telemetry reaches the rules.
       - uid: watchdog
         title: Watchdog
         condition: B

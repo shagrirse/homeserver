@@ -41,7 +41,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "avg_over_time(slo:sli:ratio_5m[28d])",
+          "expr": "1 - (count_over_time(slo:sli:ratio_5m[28d]) - sum_over_time(slo:sli:ratio_5m[28d])) / 8064",
           "legendFormat": "{{slo}}",
           "instant": true,
           "range": false
@@ -70,7 +70,7 @@
         },
         "overrides": []
       },
-      "description": "Share of 5-minute samples in the last 28 days in which the journey was good: tailnet-routes is SLO 3 (blackbox probes of every tailnet route and Pi-hole DNS), flux-ready is SLO 4 (every Kustomization Ready). Both target 99% (ADR 0011).",
+      "description": "Share of the 8064 five-minute samples in the last 28 days in which the journey was good: tailnet-routes is SLO 3 (blackbox probes of every tailnet route and Pi-hole DNS), flux-ready is SLO 4 (every Kustomization Ready). Both target 99% (ADR 0011). A missing sample counts as good: no sample is written while the Pi, Grafana or VictoriaMetrics is down.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -107,7 +107,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "1 - (1 - avg_over_time(slo:sli:ratio_5m[28d])) / 0.01",
+          "expr": "1 - (count_over_time(slo:sli:ratio_5m[28d]) - sum_over_time(slo:sli:ratio_5m[28d])) / 8064 / 0.01",
           "legendFormat": "{{slo}}",
           "instant": true,
           "range": false
@@ -177,7 +177,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "(1 - avg_over_time(slo:sli:ratio_5m[3d])) / 0.01",
+          "expr": "(count_over_time(slo:sli:ratio_5m[3d]) - sum_over_time(slo:sli:ratio_5m[3d])) / 864 / 0.01",
           "legendFormat": "{{slo}} 3d",
           "instant": true,
           "range": false
@@ -188,7 +188,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "(1 - avg_over_time(slo:sli:ratio_5m[6h])) / 0.01",
+          "expr": "(count_over_time(slo:sli:ratio_5m[6h]) - sum_over_time(slo:sli:ratio_5m[6h])) / 72 / 0.01",
           "legendFormat": "{{slo}} 6h",
           "instant": true,
           "range": false
@@ -313,7 +313,7 @@
         },
         "overrides": []
       },
-      "description": "1 when the blackbox probe of a tailnet route or Pi-hole DNS succeeded. P2 pages after three consecutive failures (90 seconds)."
+      "description": "1 when the blackbox probe of a tailnet route or Pi-hole DNS succeeded. P2 pages after three consecutive failures held for 2 minutes."
     },
     {
       "id": 6,

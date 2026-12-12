@@ -44,7 +44,16 @@ policies:
       - receiver: telegram-pages
         object_matchers:
           - ["alertname", "=~", "DatasourceError|DatasourceNoData"]
+      # Delivery failures go to both topics, so a broken topic is reported
+      # in the other.
       - receiver: telegram-pages
+        object_matchers:
+          - ["severity", "=", "delivery"]
+        group_by:
+          - alertname
+          - integration
+        continue: true
+      - receiver: telegram-tickets
         object_matchers:
           - ["severity", "=", "delivery"]
         group_by:
@@ -54,6 +63,17 @@ policies:
       - receiver: telegram-tickets
         object_matchers:
           - ["severity", "=", "ticket"]
+        group_by:
+          - "..."
+        group_wait: 1m
+        repeat_interval: 24h
+        mute_time_intervals:
+          - quiet-hours
+      # Telemetry missing from a job that no page or SLO reads is a ticket.
+      - receiver: telegram-tickets
+        object_matchers:
+          - ["rule", "=", "P3"]
+          - ["job", "!~", "integrations/.+|flux-operator|kube-state-metrics|grafana"]
         group_by:
           - "..."
         group_wait: 1m
