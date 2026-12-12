@@ -8,8 +8,8 @@ Grafana on the Pi evaluates the rules against VictoriaMetrics and sends them to 
 
 | Severity | Topic | Grouping | Repeats | Overnight (22:00-08:00) |
 | --- | --- | --- | --- | --- |
-| Page (P1-P4) | Pages | one message per rule, listing every affected object, after 30 seconds | every 4 hours | sent, except P1 |
-| Ticket (T1-T8), and P3 for a job no page or SLO reads | Tickets | one message per alert | every 24 hours | held until 08:00 |
+| Page (P1-P4) | Pages | one message per rule, listing every affected object, after 30 seconds | every 4 hours | sent, except P1 and P4 |
+| Ticket (T1-T8), and P3 for a job no page or SLO reads | Tickets | one message per alert | every 24 hours (T7 weekly) | held until 08:00 |
 | `DatasourceError` and `DatasourceNoData` | Pages | one message | every 4 hours | sent |
 | `NotificationsFailing` | Pages and Tickets | one message per integration | every 4 hours | sent |
 | `Watchdog` | none | | | |
@@ -81,7 +81,7 @@ Usual fix: the target's pod is crash looping or gone (fix the workload), or Allo
 
 ## P4: Node not Ready
 
-A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting and sends nothing.
+A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting and sends nothing. Muted 22:00-08:00 like P1: P2 pages for any route the node served.
 
 First checks:
 
@@ -171,7 +171,7 @@ An SLO's error ratio over the last 28 days is above 1%: its whole error budget i
 
 First checks: the SLO dashboard's budget panel and SLI history show when the budget went. T1 usually fired before.
 
-Usual fix: work on the causes T1 pointed to. The ticket resolves once the 28-day window no longer holds enough bad samples; until then, only reliability work merges.
+Usual fix: work on the causes T1 pointed to. The ticket repeats weekly rather than daily. It resolves once the 28-day window no longer holds enough bad samples; until then, only reliability work merges.
 
 ## T8: external-dns sync stale
 
@@ -203,4 +203,4 @@ First checks: Grafana's Alerting, Contact points page shows the last delivery er
 kubectl -n observability logs deploy/grafana | grep -i "notify"
 ```
 
-Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the `grafana-alerting` Secret in `secret-alerting.sops.yaml` ([secrets](secrets.md)). Grafana reads it only at start, so once Flux has applied the change, restart Grafana (`kubectl -n observability rollout restart deploy/grafana`). This alert goes to both topics, so a failure in one topic arrives in the other; a failure that affects every Telegram message, such as a revoked token, is only visible in Grafana.
+Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the value in `secret-alerting.sops.env` with `sops` ([secrets](secrets.md)); once Flux applies the change, the generated Secret's new name rolls Grafana. This alert goes to both topics, so a failure in one topic arrives in the other; a failure that affects every Telegram message, such as a revoked token, is only visible in Grafana.

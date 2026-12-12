@@ -5,7 +5,7 @@ All secrets are committed encrypted with [SOPS](https://github.com/getsops/sops)
 | Files | Readable by |
 | --- | --- |
 | `provision/*.sops.yaml` | Personal key |
-| `kubernetes/**/*.sops.yaml` | Personal key and cluster key (Flux decrypts in-cluster) |
+| `kubernetes/**/*.sops.yaml`, `kubernetes/**/*.sops.env` | Personal key and cluster key (Flux decrypts in-cluster) |
 
 Why the cluster has its own key: [ADR 0004](../adr/0004-cluster-age-key.md).
 
@@ -13,7 +13,7 @@ Why the cluster has its own key: [ADR 0004](../adr/0004-cluster-age-key.md).
 
 - Lives at `~/.config/sops/age/keys.txt` (mode 600) and is never committed.
 - Back it up in at least two places outside this repo, for example a password manager entry and an offline copy. It decrypts everything, including the cluster key, so losing it means re-creating every secret.
-- Rotation: generate a new key, replace it in `.sops.yaml`, then run `sops updatekeys <file>` on every `*.sops.yaml`.
+- Rotation: generate a new key, replace it in `.sops.yaml`, then run `sops updatekeys <file>` on every `*.sops.yaml` and `*.sops.env`.
 
 ## Cluster key
 
@@ -29,7 +29,7 @@ Why the cluster has its own key: [ADR 0004](../adr/0004-cluster-age-key.md).
   unset key
   ```
 
-  Replace the old public key in `.sops.yaml`, run `sops updatekeys <file>` on every `kubernetes/**/*.sops.yaml`, open a PR, and after the merge run `just provision --tags flux`.
+  Replace the old public key in `.sops.yaml`, run `sops updatekeys <file>` on every `kubernetes/**/*.sops.yaml` and `kubernetes/**/*.sops.env`, open a PR, and after the merge run `just provision --tags flux`.
 
 ## Deploy key
 
@@ -105,6 +105,8 @@ just test-secrets
 ```sh
 sops kubernetes/apps/<app>/secret.sops.yaml   # edit in place, re-encrypts on save
 ```
+
+A `*.sops.env` file is a dotenv file read by a kustomize `secretGenerator`, so the generated Secret's name carries a hash of its values and a workload that names it rolls when a value changes. Flux decrypts the file before the build. Edit it the same way.
 
 Values that apply cluster-wide and must stay out of git, such as the domain, live in `kubernetes/cluster/cluster-settings.sops.yaml`. Flux substitutes them into manifests that say `${DOMAIN}`. Edit them the same way.
 

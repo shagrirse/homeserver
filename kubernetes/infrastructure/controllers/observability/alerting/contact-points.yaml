@@ -1,7 +1,7 @@
 # Grafana Alerting contact points, provisioned from this file at Grafana
 # start. Grafana replaces $VARIABLES in contact point settings with the
-# environment variables the grafana-alerting Secret (secret-alerting.sops.yaml)
-# sets on the Grafana container.
+# environment variables the generated grafana-alerting Secret
+# (secret-alerting.sops.env) sets on the Grafana container.
 apiVersion: 1
 contactPoints:
   # One Telegram forum group with a Pages topic and a Tickets topic. Every

@@ -56,7 +56,10 @@ groups:
             model:
               refId: A
               instant: true
-              expr: sum by (integration) (increase(grafana_alerting_notifications_failed_total[10m]))
+              # The labelled counter appears only at the first failure.
+              # increase_pure counts that first sample from 0, where increase
+              # can drop it when it is large.
+              expr: sum by (integration) (increase_pure(grafana_alerting_notifications_failed_total[10m]))
           - refId: B
             datasourceUid: __expr__
             model:

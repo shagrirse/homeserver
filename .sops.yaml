@@ -11,3 +11,8 @@ creation_rules:
     age: >-
       age1mnwnc5y06lkj4amzrl2sudc5lh2qeslv5554hets9lhyh320w5usgfkskc,
       age1drlfd6xa7lhmjg5r7cmwgsh4xghjt54z5e79mufy593mjntr35sq0fxz32
+  # Dotenv files for kustomize secretGenerators: every value is encrypted.
+  - path_regex: ^kubernetes/.*\.sops\.env$
+    age: >-
+      age1mnwnc5y06lkj4amzrl2sudc5lh2qeslv5554hets9lhyh320w5usgfkskc,
+      age1drlfd6xa7lhmjg5r7cmwgsh4xghjt54z5e79mufy593mjntr35sq0fxz32

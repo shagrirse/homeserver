@@ -3,7 +3,7 @@
 # from docs/runbooks/alerts.md; routes match on those.
 apiVersion: 1
 muteTimes:
-  # Tickets, and the Flux page, wait for the morning.
+  # Tickets, and the Flux and node pages, wait for the morning.
   - orgId: 1
     name: quiet-hours
     time_intervals:
@@ -59,6 +59,17 @@ policies:
         group_by:
           - alertname
           - integration
+      # An exhausted budget stays exhausted for days: a weekly reminder.
+      - receiver: telegram-tickets
+        object_matchers:
+          - ["severity", "=", "ticket"]
+          - ["rule", "=", "T7"]
+        group_by:
+          - "..."
+        group_wait: 1m
+        repeat_interval: 168h
+        mute_time_intervals:
+          - quiet-hours
       # One message per alert instance, at most once a day, never overnight.
       - receiver: telegram-tickets
         object_matchers:
@@ -80,12 +91,13 @@ policies:
         repeat_interval: 24h
         mute_time_intervals:
           - quiet-hours
-      # A Kustomization that is not Ready while the apps still serve can wait
-      # for the morning; P2 pages for anything users notice.
+      # A Kustomization that is not Ready, or a worker node that is down,
+      # while the apps still serve can wait for the morning; P2 pages for
+      # anything users notice.
       - receiver: telegram-pages
         object_matchers:
           - ["severity", "=", "page"]
-          - ["rule", "=", "P1"]
+          - ["rule", "=~", "P1|P4"]
         mute_time_intervals:
           - quiet-hours
       - receiver: telegram-pages
