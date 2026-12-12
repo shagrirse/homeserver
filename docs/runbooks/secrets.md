@@ -106,7 +106,7 @@ just test-secrets
 sops kubernetes/apps/<app>/secret.sops.yaml   # edit in place, re-encrypts on save
 ```
 
-A `*.sops.env` file is a dotenv file read by a kustomize `secretGenerator`, so the generated Secret's name carries a hash of its values and a workload that names it rolls when a value changes. Flux decrypts the file before the build. Edit it the same way.
+A `*.sops.env` file is a dotenv file read by a kustomize `secretGenerator`, so the generated Secret's name carries a hash of its values and a workload that names it rolls when a value changes. Flux decrypts the file before the build. Edit it the same way. For `secret-alerting.sops.env`, check after Flux applies the change that Grafana is up and the Watchdog is firing: a value Grafana rejects stops it from starting.
 
 Values that apply cluster-wide and must stay out of git, such as the domain, live in `kubernetes/cluster/cluster-settings.sops.yaml`. Flux substitutes them into manifests that say `${DOMAIN}`. Edit them the same way.
 

@@ -3,7 +3,9 @@
 # labelled with its SLO: the share of that 5-minute window the journey was
 # good. The SLO dashboard, T1 and T7 read the series. Grafana runs on the Pi,
 # so no sample is written while the Pi, Grafana or VictoriaMetrics is down,
-# and that time does not count against either SLO.
+# and that time does not count against either SLO. T1, T7 and the SLO
+# dashboard divide by a window's sample count at this 5-minute interval
+# (72 for 6h, 864 for 3d, 8064 for 28d): change them with the interval.
 apiVersion: 1
 groups:
   - orgId: 1

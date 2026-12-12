@@ -31,7 +31,7 @@ Silence alerts before planned work that will trip them, such as a reboot ([kerne
   - P3 as a page: `kubectl -n observability scale deploy/kube-state-metrics --replicas=0`, wait for the page (about 5 minutes), then scale it back to 1. The HelmRelease does not correct the replica count, so it stays at 0 until you restore it.
   - P3 as a ticket, outside quiet hours: the same with `kubectl -n external-dns scale deploy/external-dns`; the alert arrives in the Tickets topic.
   - `DatasourceError`: `kubectl -n observability scale sts/victoria-metrics-victoria-metrics-single-server --replicas=0`, wait for the page, then scale it back to 1. Alerts that hold their last state resume once VictoriaMetrics is back.
-  - P4: on a cluster with an agent node, stop `k3s-agent` on it.
+  - P4, outside quiet hours: on a cluster with an agent node, stop `k3s-agent` on it.
 
 ## P1: Flux Kustomization not Ready
 
@@ -81,7 +81,7 @@ Usual fix: the target's pod is crash looping or gone (fix the workload), or Allo
 
 ## P4: Node not Ready
 
-A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting and sends nothing. Muted 22:00-08:00 like P1: P2 pages for any route the node served.
+A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting and sends nothing. Muted 22:00-08:00 like P1: P2 pages for any route the node served, so every route on a worker needs a blackbox probe target.
 
 First checks:
 
@@ -203,4 +203,4 @@ First checks: Grafana's Alerting, Contact points page shows the last delivery er
 kubectl -n observability logs deploy/grafana | grep -i "notify"
 ```
 
-Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the value in `secret-alerting.sops.env` with `sops` ([secrets](secrets.md)); once Flux applies the change, the generated Secret's new name rolls Grafana. This alert goes to both topics, so a failure in one topic arrives in the other; a failure that affects every Telegram message, such as a revoked token, is only visible in Grafana.
+Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the value in `secret-alerting.sops.env` with `sops` ([secrets](secrets.md)); once Flux applies the change, the generated Secret's new name rolls Grafana. A malformed value, such as a non-numeric chat or topic ID, stops Grafana from starting, so check that Grafana is up and the Watchdog is firing afterwards. This alert goes to both topics, so a failure in one topic arrives in the other; a failure that affects every Telegram message, such as a revoked token, is only visible in Grafana.

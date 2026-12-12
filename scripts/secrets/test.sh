@@ -291,6 +291,15 @@ git mv app/other.sops.yaml app/moved.sops.yaml
 git commit -q -m "refactor(app): rename plaintext"
 check "sops-commits fails a renamed plaintext file" fail range_of "$base" "$scripts/check-sops-commits.sh"
 
+new_repo sops-env
+base=$(git rev-parse HEAD)
+commit_file app/secret.sops.env "TOKEN=not-encrypted" "feat(app): add dotenv secret"
+check "sops-commits fails on a plaintext secret.sops.env" fail range_of "$base" "$scripts/check-sops-commits.sh"
+
+base=$(git rev-parse HEAD)
+commit_file app/secret.sops.env "TOKEN=ENC[AES256_GCM,data:abc,tag:def]" "fix(app): encrypt dotenv secret"
+check "sops-commits passes once the dotenv file is encrypted" pass range_of "$base" "$scripts/check-sops-commits.sh"
+
 new_repo sops-space
 base=$(git rev-parse HEAD)
 commit_file "my app/my secret.sops.yaml" "$plain" "feat(app): spaced path"

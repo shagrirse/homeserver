@@ -32,7 +32,7 @@ spec:
     pullSecret: flux-system
   kustomize:
     patches:
-      # Decrypt *.sops.yaml with the cluster age key in the sops-age Secret.
+      # Decrypt SOPS files with the cluster age key in the sops-age Secret.
       - target:
           kind: Kustomization
           name: flux-system

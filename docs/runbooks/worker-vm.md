@@ -158,7 +158,7 @@ ssh ubuntu@<address>
 
 ## Planned downtime
 
-Stopping the VM (`virsh shutdown`, host maintenance, moving the disk) makes P4 page for `worker1` after 5 minutes, and P2 for any route served from it. In Grafana, silence `node=worker1` and the affected routes until a little after the VM should be back ([alerts](alerts.md#silences)).
+Stopping the VM (`virsh shutdown`, host maintenance, moving the disk) makes P4 page for `worker1` after 5 minutes, and P2 for any route served from it. In Grafana, silence `node=worker1` and the affected routes until a little after the VM should be back ([alerts](alerts.md#silences)). Expire it early only once P2 shows Normal in Grafana: it keeps firing for 5 minutes after the probes recover.
 
 ## Rebuilding the VM
 
