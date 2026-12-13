@@ -92,7 +92,16 @@
           "options": {
             "excludeByName": {
               "Time": true,
-              "Value": true
+              "Value": true,
+              "exported_namespace": true
+            },
+            "renameByName": {
+              "exported_namespace": "Namespace",
+              "exported_pod": "Pod",
+              "exported_container": "Container",
+              "node": "Node",
+              "reason": "Reason",
+              "condition": "Condition"
             }
           }
         }
@@ -139,6 +148,14 @@
             "excludeByName": {
               "Time": true,
               "Value": true
+            },
+            "renameByName": {
+              "exported_namespace": "Namespace",
+              "exported_pod": "Pod",
+              "exported_container": "Container",
+              "node": "Node",
+              "reason": "Reason",
+              "condition": "Condition"
             }
           }
         }
@@ -185,6 +202,14 @@
             "excludeByName": {
               "Time": true,
               "Value": true
+            },
+            "renameByName": {
+              "exported_namespace": "Namespace",
+              "exported_pod": "Pod",
+              "exported_container": "Container",
+              "node": "Node",
+              "reason": "Reason",
+              "condition": "Condition"
             }
           }
         }
@@ -224,7 +249,9 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0,
+          "min": 0
         },
         "overrides": []
       }
@@ -297,7 +324,16 @@
           "options": {
             "excludeByName": {
               "Time": true,
-              "Value": true
+              "Value": true,
+              "node": true
+            },
+            "renameByName": {
+              "exported_namespace": "Namespace",
+              "exported_pod": "Pod",
+              "exported_container": "Container",
+              "node": "Node",
+              "reason": "Reason",
+              "condition": "Condition"
             }
           }
         }
@@ -337,7 +373,13 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "fillOpacity": 25
+          }
         },
         "overrides": []
       }
