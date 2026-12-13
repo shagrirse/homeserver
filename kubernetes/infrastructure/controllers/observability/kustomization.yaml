@@ -27,6 +27,7 @@ configMapGenerator:
       - dashboards/flux.json
       - dashboards/traefik.json
       - dashboards/slo.json
+      - dashboards/triage.json
   # Grafana reads alerting provisioning only at start. The name carries a
   # content hash, which kustomizeconfig.yaml writes into the Grafana
   # HelmRelease, so a changed file rolls Grafana.

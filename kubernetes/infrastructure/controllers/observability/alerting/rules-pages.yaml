@@ -61,7 +61,7 @@ groups:
               instant: true
               # The probes run every 30s: a maximum of 0 over 90s is three
               # consecutive failures.
-              expr: max by (job, instance) (max_over_time(probe_success{job=~"integrations/blackbox/.+"}[90s]))
+              expr: max by (job, instance, namespace) (max_over_time(probe_success{job=~"integrations/blackbox/.+"}[90s]))
           - refId: B
             datasourceUid: __expr__
             model:
@@ -87,6 +87,7 @@ groups:
           summary: '{{ $labels.instance }} has failed every probe for over 3 minutes'
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p2-tailnet-route-down
           subject: '{{ $labels.instance }}'
+          triage_path: d/triage?var-namespace={{ $labels.namespace }}
           __dashboardUid__: slo
           __panelId__: "5"
       - uid: p3-telemetry-missing
@@ -105,9 +106,11 @@ groups:
               # or the job, scraped at some point in the last day, has no
               # current samples at all. A job gone for over a day drops out
               # and resolves. With Alloy down as a whole, every job fires.
+              # namespace, where the scrape sets it, is the job's namespace;
+              # jobs Alloy produces itself have none.
               expr: >-
-                min by (job) (up)
-                or on (job) count by (job) (last_over_time(up[1d])) * 0
+                min by (job, namespace) (up)
+                or on (job) count by (job, namespace) (last_over_time(up[1d])) * 0
           - refId: B
             datasourceUid: __expr__
             model:
@@ -132,6 +135,7 @@ groups:
           summary: Scrape job {{ $labels.job }} has a target down or no current samples
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p3-telemetry-missing
           subject: Scrape job {{ $labels.job }}
+          triage_path: d/triage?var-namespace={{ or $labels.namespace "observability" }}
       - uid: p4-node-not-ready
         title: NodeNotReady
         condition: B
@@ -165,3 +169,4 @@ groups:
           summary: Node {{ $labels.node }} has not been Ready for 5 minutes
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p4-node-not-ready
           subject: Node {{ $labels.node }}
+          triage_path: d/triage?var-node={{ $labels.node }}

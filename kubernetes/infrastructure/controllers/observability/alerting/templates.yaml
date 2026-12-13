@@ -5,6 +5,10 @@
 # rejects the message. Telegram also rejects a message cut at its 4096
 # character limit inside a tag, so the long silence link appears once per
 # message: the alert's own when there is one, otherwise one matching the rule.
+# A Datasource alert carries the annotations of the rule whose query failed;
+# its Runbook link opens the DatasourceError section instead of that rule's.
+# triage_path is relative to Grafana's root URL, which only the notification
+# knows.
 apiVersion: 1
 templates:
   - orgId: 1
@@ -31,7 +35,9 @@ templates:
       {{ template "homeserver.headline" . }}
       {{ range .Alerts.Firing }}- {{ template "homeserver.firing" . }}
       {{ end }}
-      {{- with index .Alerts.Firing 0 }}{{ with .Annotations.runbook_url }}<a href="{{ html . }}">Runbook</a> · {{ end }}{{ with .PanelURL }}<a href="{{ html . }}">Graph</a> · {{ end }}{{ end }}
+      {{- with index .Alerts.Firing 0 }}{{ with .Annotations.runbook_url }}<a href="{{ if match "^Datasource" $.CommonLabels.alertname }}{{ reReplaceAll "#.*$" "#datasourceerror" . | html }}{{ else }}{{ html . }}{{ end }}">Runbook</a> · {{ end }}
+      {{- with .Annotations.triage_path }}<a href="{{ html $.ExternalURL }}{{ html . }}">Triage</a> · {{ end }}
+      {{- with .PanelURL }}<a href="{{ html . }}">Graph</a> · {{ end }}{{ end }}
       {{- if eq (len .Alerts.Firing) 1 }}<a href="{{ html (index .Alerts.Firing 0).SilenceURL }}">Silence</a>
       {{- else }}<a href="{{ html .ExternalURL }}alerting/silence/new?alertmanager=grafana&amp;matcher={{ printf "alertname=%s" .CommonLabels.alertname | urlquery | html }}">Silence all</a>{{ end }}
       {{ end }}

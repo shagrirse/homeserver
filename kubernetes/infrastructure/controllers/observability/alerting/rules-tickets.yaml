@@ -164,6 +164,7 @@ groups:
           summary: Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in less than 14 days
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t4-certificate-expiring
           subject: Certificate {{ $labels.exported_namespace }}/{{ $labels.name }}
+          triage_path: d/triage?var-namespace=cert-manager
       - uid: t5-observability-storage-budget
         title: ObservabilityStorageOverBudget
         condition: B
@@ -244,6 +245,7 @@ groups:
           summary: Container {{ $labels.exported_namespace }}/{{ $labels.exported_pod }}/{{ $labels.exported_container }} has been in CrashLoopBackOff for 15 minutes
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t6-container-crash-looping
           subject: Container {{ $labels.exported_namespace }}/{{ $labels.exported_pod }}/{{ $labels.exported_container }}
+          triage_path: d/triage?var-namespace={{ $labels.exported_namespace }}
       - uid: t7-slo-budget-exhausted
         title: SLOBudgetExhausted
         condition: B
@@ -316,3 +318,4 @@ groups:
           summary: external-dns has not synced its records with Cloudflare for over an hour
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t8-external-dns-sync-stale
           subject: external-dns sync
+          triage_path: d/triage?var-namespace=external-dns
