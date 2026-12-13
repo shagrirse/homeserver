@@ -21,6 +21,158 @@
   },
   "panels": [
     {
+      "id": 9,
+      "type": "alertlist",
+      "title": "Firing now",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 6
+      },
+      "description": "Alert instances firing at this moment, pages and tickets alike. The always-firing Watchdog is left out; the alert history panel shows it.",
+      "options": {
+        "viewMode": "list",
+        "groupMode": "default",
+        "groupBy": [],
+        "maxItems": 20,
+        "sortOrder": 1,
+        "dashboardAlerts": false,
+        "alertName": "",
+        "alertInstanceLabelFilter": "{severity!=\"heartbeat\"}",
+        "folder": null,
+        "stateFilter": {
+          "firing": true,
+          "pending": false,
+          "noData": false,
+          "normal": false,
+          "error": true,
+          "recovering": false
+        },
+        "showInstances": true
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Failed notifications",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "sum(increase_pure(grafana_alerting_notifications_failed_total[$__range])) or vector(0)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "description": "Notifications Grafana gave up on, after its retries, in the dashboard's time range. NotificationsFailing fires on any failure in 10 minutes.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Window measured",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "count_over_time(slo:sli:ratio_5m[28d]) / 8064",
+          "legendFormat": "{{slo}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "max": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "description": "Share of the window's 8064 five-minute samples that were recorded. Unrecorded time counts as good, so below 100% the SLI and budget panels read higher than the measured time alone would.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical"
+      }
+    },
+    {
       "id": 1,
       "type": "stat",
       "title": "SLI, 28 days",
@@ -30,8 +182,8 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
-        "w": 8,
+        "y": 6,
+        "w": 7,
         "h": 7
       },
       "targets": [
@@ -95,9 +247,9 @@
         "uid": "victoria-metrics"
       },
       "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 8,
+        "x": 7,
+        "y": 6,
+        "w": 7,
         "h": 7
       },
       "targets": [
@@ -158,16 +310,12 @@
     },
     {
       "id": 3,
-      "type": "stat",
-      "title": "Burn rate, 3 days and 6 hours",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
+      "type": "table",
+      "title": "Burn rate",
       "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 8,
+        "x": 14,
+        "y": 6,
+        "w": 10,
         "h": 7
       },
       "targets": [
@@ -178,7 +326,7 @@
             "uid": "victoria-metrics"
           },
           "expr": "(count_over_time(slo:sli:ratio_5m[3d]) - sum_over_time(slo:sli:ratio_5m[3d])) / 864 / 0.01",
-          "legendFormat": "{{slo}} 3d",
+          "format": "table",
           "instant": true,
           "range": false
         },
@@ -189,7 +337,18 @@
             "uid": "victoria-metrics"
           },
           "expr": "(count_over_time(slo:sli:ratio_5m[6h]) - sum_over_time(slo:sli:ratio_5m[6h])) / 72 / 0.01",
-          "legendFormat": "{{slo}} 6h",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria-metrics"
+          },
+          "expr": "((count_over_time(slo:sli:ratio_5m[3d]) - sum_over_time(slo:sli:ratio_5m[3d])) / 864 / 0.01 > bool 0.933) * ((count_over_time(slo:sli:ratio_5m[6h]) - sum_over_time(slo:sli:ratio_5m[6h])) / 72 / 0.01 > bool 0.933)",
+          "format": "table",
           "instant": true,
           "range": false
         }
@@ -198,11 +357,17 @@
         "defaults": {
           "unit": "none",
           "decimals": 2,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "color-text"
+            }
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "text",
                 "value": null
               },
               {
@@ -215,22 +380,94 @@
             "mode": "thresholds"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SLO"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "T1"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "quiet",
+                        "color": "text",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "firing",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
       },
-      "description": "Error ratio divided by the 1% budget: 1 spends the budget exactly in 28 days. T1 (slow burn) opens a ticket when both windows of an SLO are above 0.933, which is 10% of the 28-day budget spent in 3 days.",
+      "description": "Error ratio divided by the 1% budget, over 3 days and over 6 hours: 1 spends the budget exactly in 28 days. T1 (slow burn) fires only while both windows are above 0.933, which is 10% of the 28-day budget spent in 3 days; a red 3-day rate with a quiet T1 means the burn has stopped in the last 6 hours.",
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "showHeader": true,
+        "cellHeight": "md",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
         },
-        "graphMode": "none",
-        "colorMode": "value",
-        "textMode": "value_and_name",
-        "justifyMode": "center",
-        "orientation": "auto"
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "slo": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3
+            },
+            "renameByName": {
+              "slo": "SLO",
+              "Value #A": "3 days",
+              "Value #B": "6 hours",
+              "Value #C": "T1"
+            }
+          }
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria-metrics"
       }
     },
     {
@@ -243,7 +480,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 13,
         "w": 12,
         "h": 8
       },
@@ -287,7 +524,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 7,
+        "y": 13,
         "w": 12,
         "h": 8
       },
@@ -298,8 +535,9 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "max by (instance) (probe_success{job=~\"integrations/blackbox/.+\"})",
-          "legendFormat": "{{instance}}"
+          "expr": "min by (instance) (min_over_time(probe_success{job=~\"integrations/blackbox/.+\"}[$__interval]))",
+          "legendFormat": "{{instance}}",
+          "interval": "30s"
         }
       ],
       "fieldConfig": {
@@ -309,11 +547,15 @@
           "max": 1,
           "color": {
             "mode": "palette-classic"
+          },
+          "custom": {
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 1
           }
         },
         "overrides": []
       },
-      "description": "1 when the blackbox probe of a tailnet route or Pi-hole DNS succeeded. P2 pages after three consecutive failures held for 2 minutes."
+      "description": "0 when any probe of a tailnet route or Pi-hole DNS failed in the interval, 1 when every probe succeeded. P2 pages after three consecutive failures held for 2 minutes."
     },
     {
       "id": 6,
@@ -325,7 +567,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 21,
         "w": 12,
         "h": 8
       },
@@ -336,8 +578,9 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "max by (instance) (probe_duration_seconds{job=~\"integrations/blackbox/.+\"})",
-          "legendFormat": "{{instance}}"
+          "expr": "max by (instance) (max_over_time(probe_duration_seconds{job=~\"integrations/blackbox/.+\"}[$__interval]))",
+          "legendFormat": "{{instance}}",
+          "interval": "30s"
         }
       ],
       "fieldConfig": {
@@ -348,19 +591,20 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "The slowest probe in each interval. A failed probe shows as its 5-second timeout."
     },
     {
       "id": 7,
-      "type": "timeseries",
-      "title": "Firing alerts",
+      "type": "state-timeline",
+      "title": "Alert history",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
       },
       "gridPos": {
         "x": 12,
-        "y": 15,
+        "y": 21,
         "w": 12,
         "h": 8
       },
@@ -371,70 +615,81 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "count by (alertname) (GRAFANA_ALERTS{alertstate=\"firing\", alertname!=\"Watchdog\"})",
-          "legendFormat": "{{alertname}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "description": "Firing alert instances per rule, from the alert state history Grafana writes to VictoriaMetrics. The always-firing Watchdog is left out.",
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "right",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Failed notifications",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoria-metrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 24,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoria-metrics"
-          },
-          "expr": "sum by (integration) (increase(grafana_alerting_notifications_failed_total[10m]))",
-          "legendFormat": "{{integration}}",
+          "expr": "count by (alertname) (GRAFANA_ALERTS{alertstate=\"firing\"})",
+          "legendFormat": "{{alertname}}",
           "interval": "1m"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "decimals": 0,
           "color": {
-            "mode": "palette-classic"
-          }
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 1,
+                "to": 1000,
+                "result": {
+                  "text": "firing"
+                }
+              }
+            }
+          ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Watchdog"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 1,
+                      "to": 1000,
+                      "result": {
+                        "text": "pipeline up"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
-      "description": "Notifications Grafana gave up on in the previous 10 minutes, per integration type. Above 0 fires NotificationsFailing."
+      "description": "When each rule had firing instances, from the alert state history Grafana writes to VictoriaMetrics. Watchdog fires all the time while telemetry reaches rule evaluation: a gap in its bar is time in which no rule could fire.",
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "alignValue": "left",
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
     }
   ]
 }

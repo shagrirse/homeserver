@@ -1,27 +1,43 @@
 # Notification templates. Grafana does not substitute environment variables
 # in template content, so $-prefixed template variables need no escaping.
+# Messages are Telegram HTML (parse_mode HTML in contact-points.yaml): every
+# value from labels, annotations or Grafana passes through html, or Telegram
+# rejects the message. Telegram also rejects a message cut at its 4096
+# character limit inside a tag, so the long silence link appears once per
+# message: the alert's own when there is one, otherwise one matching the rule.
 apiVersion: 1
 templates:
   - orgId: 1
     name: homeserver
     template: |
-      {{ define "homeserver.alert" -}}
-      {{ if .Annotations.Error }}{{ .Labels.alertname }}{{ with .Labels.rulename }} on {{ . }}{{ end }}: {{ .Annotations.Error }}{{ else if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ with .Labels.rulename }} on {{ . }}{{ end }}{{ end }}
+      {{ define "homeserver.time" }}{{ . | tz "Asia/Singapore" | date "2 Jan 15:04" }}{{ end }}
+
+      {{ define "homeserver.headline" -}}
+      <b>{{ with .CommonLabels.rule }}{{ if match "^[PT][0-9]+$" . }}{{ . }} {{ end }}{{ end }}{{ .CommonLabels.severity | html }}: {{ .CommonLabels.alertname | html }}</b>
+      {{- end }}
+
+      {{ define "homeserver.firing" -}}
+      {{ if .Annotations.Error }}{{ .Labels.rulename | html }} cannot run its query: {{ reReplaceAll "^.*: " "" .Annotations.Error | html }}
+      {{- else if eq .Labels.alertname "DatasourceNoData" }}{{ .Labels.rulename | html }} returned no data
+      {{- else }}{{ .Annotations.summary | html }}{{ end }}, since {{ template "homeserver.time" .StartsAt }}
+      {{- end }}
+
+      {{ define "homeserver.resolved" -}}
+      {{ if .Labels.rulename }}{{ .Labels.rulename | html }} query{{ else }}{{ .Annotations.subject | html }}{{ end }} recovered after {{ reReplaceAll "([hm])0[ms]$" "$1" (reReplaceAll "m0s$" "m" ((.EndsAt.Sub .StartsAt).Round 60000000000).String) }}
       {{- end }}
 
       {{ define "homeserver.telegram" -}}
       {{ if .Alerts.Firing -}}
-      FIRING: {{ .CommonLabels.alertname }}
-      {{ range .Alerts.Firing }}- {{ template "homeserver.alert" . }}
+      {{ template "homeserver.headline" . }}
+      {{ range .Alerts.Firing }}- {{ template "homeserver.firing" . }}
       {{ end }}
-      {{- with (index .Alerts.Firing 0).Annotations.runbook_url }}Runbook: {{ . }}
+      {{- with index .Alerts.Firing 0 }}{{ with .Annotations.runbook_url }}<a href="{{ html . }}">Runbook</a> · {{ end }}{{ with .PanelURL }}<a href="{{ html . }}">Graph</a> · {{ end }}{{ end }}
+      {{- if eq (len .Alerts.Firing) 1 }}<a href="{{ html (index .Alerts.Firing 0).SilenceURL }}">Silence</a>
+      {{- else }}<a href="{{ html .ExternalURL }}alerting/silence/new?alertmanager=grafana&amp;matcher={{ printf "alertname=%s" .CommonLabels.alertname | urlquery | html }}">Silence all</a>{{ end }}
       {{ end }}
-      {{- with (index .Alerts.Firing 0).Annotations.dashboard_url }}Dashboard: {{ . }}
-      {{ end }}
-      {{- end }}
       {{- if .Alerts.Resolved }}{{ if .Alerts.Firing }}
-      {{ end }}RESOLVED: {{ .CommonLabels.alertname }}
-      {{ range .Alerts.Resolved }}- {{ template "homeserver.alert" . }}
+      {{ end }}<b>{{ with .CommonLabels.rule }}{{ if match "^[PT][0-9]+$" . }}{{ . }} {{ end }}{{ end }}resolved: {{ .CommonLabels.alertname | html }}</b>
+      {{ range .Alerts.Resolved }}- {{ template "homeserver.resolved" . }}
       {{ end }}
       {{- end }}
       {{- end }}

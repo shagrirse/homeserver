@@ -1,6 +1,8 @@
 # Respond to alerts
 
-Every alert rule in [`alerting/`](../../kubernetes/infrastructure/controllers/observability/alerting/) has a section here: what it means, what to check first, and the usual fix. Each alert links to its section (`runbook_url`) and to a Grafana dashboard (`dashboard_url`). The links point to GitHub, so this page still opens when the tailnet or the cluster is down. [ADR 0013](../adr/0013-alerting.md) records the design.
+Every alert rule in [`alerting/`](../../kubernetes/infrastructure/controllers/observability/alerting/) has a section here: what to do from a phone, what it means, what to check first, and the usual fix. Each message links to its section (`runbook_url`), which is on GitHub, so this page still opens when the tailnet or the cluster is down. [ADR 0013](../adr/0013-alerting.md) records the design.
+
+The commands need the cluster's kubeconfig, which `just kubeconfig` writes ([provision a node](provision-node.md)). Point `KUBECONFIG` at it, or pass `--kubeconfig`, before running any of them: a bare `kubectl` uses your default context, which may be another cluster.
 
 ## How alerts reach you
 
@@ -8,19 +10,29 @@ Grafana on the Pi evaluates the rules against VictoriaMetrics and sends them to 
 
 | Severity | Topic | Grouping | Repeats | Overnight (22:00-08:00) |
 | --- | --- | --- | --- | --- |
-| Page (P1-P4) | Pages | one message per rule, listing every affected object, after 30 seconds | every 4 hours | sent, except P1 and P4 |
-| Ticket (T1-T8), and P3 for a job no page or SLO reads | Tickets | one message per alert | every 24 hours (T7 weekly) | held until 08:00 |
+| Page (P1-P4) | Pages, with sound | one message per rule, listing every affected object, after 30 seconds | every 4 hours | sent, except P1, P4, and P3 for `flux-operator` and `kube-state-metrics` |
+| Ticket (T1-T8), and P3 for a job no page or SLO reads | Tickets, silent | one message per alert | every 24 hours (T7 weekly) | held until 08:00 |
 | `DatasourceError` and `DatasourceNoData` | Pages | one message | every 4 hours | sent |
 | `NotificationsFailing` | Pages and Tickets | one message per integration | every 4 hours | sent |
 | `Watchdog` | none | | | |
 
-A page is answered within 30 minutes while you are awake; overnight it is best effort. Grafana resends a page every 4 hours until it resolves or is silenced. A resolved alert sends a `RESOLVED` message to the same topic.
+A page is answered within 30 minutes while you are awake; overnight it is best effort. Grafana resends a page every 4 hours until it resolves or is silenced.
+
+A message is headed by the rule's code, its severity and the alert name, such as **P2 page: TailnetRouteDown**. Below that it lists every alert with the date and time it started, followed by a **Runbook** link to the rule's section here, a **Graph** link to the dashboard panel that shows the rule's own series, covering the hour before the alert started up to now (rules with no such panel have none), and a **Silence** link. The Silence link matches the one alert when the message holds one, and every alert of the rule (**Silence all**) when it holds several. When an alert resolves, a **resolved** message in the same topic says how long it lasted. A Datasource alert names the rule whose query failed and the last part of the error.
 
 Grafana, VictoriaMetrics and Alloy all run on the Pi, and nothing outside the Pi watches them. A dead Pi, a Grafana that does not start (a provisioning file it rejects stops it from starting) or a stalled rule evaluation sends nothing. After planned work on the Pi, check Grafana by hand: it is up and the Watchdog is firing.
 
+## Everything is firing
+
+Several rules firing at once usually share one cause. Check the shared parts in this order before working through the sections one by one:
+
+1. Every P2 route at once, while the probes still run: Traefik, the wildcard certificate (T4) or the node behind them. `kubectl -n traefik get pods` and `kubectl get nodes`.
+2. P3 for every job, or a `DatasourceError` on several rules: Alloy or VictoriaMetrics is down, so every other rule holds its last state. `kubectl -n observability get pods`.
+3. Nothing at all, and the Watchdog not firing in Grafana: the Pi, Grafana or rule evaluation is down, and no rule can fire. Silence in the Pages topic does not mean healthy.
+
 ## Silences
 
-Silence alerts before planned work that will trip them, such as a reboot ([kernel updates](kernel-updates.md)) or removing a scrape target. In Grafana, open Alerting, Silences, New silence, match on `alertname` or on the object's label (for example `node=pi`), and set an end time a little after the work should finish. Silences are stored on Grafana's volume, so they survive a Grafana restart or a node reboot.
+A message's **Silence** link opens Grafana's new-silence form with the matchers filled in: set the end time and save. To silence one of several alerts in a message, narrow the matchers there, for example by `instance`. Silence alerts before planned work that will trip them, such as a reboot ([kernel updates](kernel-updates.md)) or removing a scrape target. In Grafana, open Alerting, Silences, New silence, match on `alertname` or on the object's label (for example `node=pi`), and set an end time a little after the work should finish. Silences are stored on Grafana's volume, so they survive a Grafana restart or a node reboot.
 
 ## Tests and drills
 
@@ -34,6 +46,8 @@ Silence alerts before planned work that will trip them, such as a reboot ([kerne
   - P4, outside quiet hours: on a cluster with an agent node, stop `k3s-agent` on it.
 
 ## P1: Flux Kustomization not Ready
+
+From the phone: if no P2 fired, every app still serves. The Graph link shows which Kustomization is not Ready; the fix needs a PR, so it can wait for the laptop.
 
 A Flux Kustomization that is not suspended has not been Ready for 15 minutes, so changes merged to `main` are not reaching the cluster, or a release failed and rolled back. Muted 22:00-08:00: if apps still serve, it can wait for the morning, and P2 pages for anything users notice.
 
@@ -49,6 +63,8 @@ Usual fix: the Ready condition's message names the failing object. A build or va
 
 ## P2: Tailnet route down
 
+From the phone: open the route yourself to confirm it is down for you too. For `pihole-dns`, turn off Override DNS servers in the Tailscale admin console, so tailnet devices resolve names through their own DNS until Pi-hole answers ([tailnet DNS](tailnet-dns.md)). Anything else needs the laptop; if it has to wait, silence the route so it stops repeating every 4 hours.
+
 A blackbox probe has failed every attempt for over 3 minutes: three consecutive failures (90 seconds), held for 2 minutes. The alert keeps firing for 5 minutes after the probes pass, so a flapping route stays one alert. `instance` names the target: an HTTPRoute hostname, probed over HTTPS through Traefik's Service, the Gateway and the wildcard certificate, or Pi-hole's DNS Service, which is the tailnet's only nameserver ([ADR 0016](../adr/0016-pihole-tailnet-dns.md)). Several routes failing together arrive as one message and usually share a cause: Traefik, the certificate or the node.
 
 First checks:
@@ -61,15 +77,17 @@ kubectl -n <app namespace> get pods
 kubectl -n <app namespace> logs deploy/<app> --tail=100
 ```
 
-The SLO dashboard's probe panels show when the target started failing.
+The Graph link opens the probe panel over the hour before the alert, showing when the target started failing.
 
-Usual fix: an app pod not Ready (look at its events and logs), Traefik down (P1 or T6 usually fire too), or for `pihole-dns` an FTL that stopped answering while the web UI still runs; deleting the pod (`kubectl -n pihole delete pod -l app.kubernetes.io/name=pihole`) makes the Deployment start a fresh one. While tailnet DNS is down your devices cannot resolve names: turn off Override DNS servers in the Tailscale admin console until Pi-hole answers again ([tailnet DNS](tailnet-dns.md)).
+Usual fix: an app pod not Ready (look at its events and logs), Traefik down (P1 or T6 usually fire too), or for `pihole-dns` an FTL that stopped answering while the web UI still runs; deleting the pod (`kubectl -n pihole delete pod -l app.kubernetes.io/name=pihole`) makes the Deployment start a fresh one.
 
 ## P3: Telemetry missing
 
-A scrape job has a target that has been down for 5 minutes, or a job that had samples in the last day has none now. Every other rule needs this telemetry, so alerts that depend on the job hold their last state until it returns. It pages for the jobs that pages and SLOs read (`integrations/*`, `flux-operator`, `kube-state-metrics`, `grafana`); for any other job it arrives in the Tickets topic, held overnight.
+From the phone: if no P2 fired, users are not affected, but the rules that read this job are blind until it returns. Silence the job until you reach the laptop.
 
-First checks: the `job` label names the scrape job. On the Node dashboard, "Scrape targets down" shows the targets with `up == 0`.
+A scrape job has a target that has been down for 5 minutes, or a job that had samples in the last day has none now. Every other rule needs this telemetry, so alerts that depend on the job hold their last state until it returns. It pages for the jobs that pages and SLOs read (`integrations/*`, `flux-operator`, `kube-state-metrics`, `grafana`). `flux-operator` and `kube-state-metrics` feed only P1, P4 and tickets, so like those their page is held 22:00-08:00. For any other job it arrives in the Tickets topic, also held overnight.
+
+First checks: the `job` label names the scrape job. On the Node dashboard, "Scrape targets down" counts the targets with `up == 0`; the query `up == 0` in Explore lists them. A job with no samples at all appears in neither, only in the alert.
 
 ```sh
 kubectl -n observability get pods
@@ -80,6 +98,8 @@ kubectl -n <namespace of the job> get pods
 Usual fix: the target's pod is crash looping or gone (fix the workload), or Alloy is stalled (see the Alloy memory notes in the [observability README](../../kubernetes/infrastructure/controllers/observability/README.md)). A job removed on purpose, such as an app taken out of the cluster, fires this for a day and then resolves on its own, though nothing recovered: silence it on `job` for 24 hours. A job that stops for longer than a day drops out of the rule the same way. If every job fires at once, VictoriaMetrics or Alloy as a whole is down. `DatasourceError` on this rule means Grafana cannot query VictoriaMetrics at all: check `kubectl -n observability get pods` and the VictoriaMetrics pod's logs.
 
 ## P4: Node not Ready
+
+From the phone: if no P2 fired, the routes still serve. Silence the node until you reach the laptop or the mini PC.
 
 A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting and sends nothing. Muted 22:00-08:00 like P1: P2 pages for any route the node served, so every route on a worker needs a blackbox probe target.
 

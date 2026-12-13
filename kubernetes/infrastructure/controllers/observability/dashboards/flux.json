@@ -42,17 +42,42 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "avg_over_time(((count(flux_resource_info{kind=\"Kustomization\", suspended=\"False\", ready=\"True\"}) == bool count(flux_resource_info{kind=\"Kustomization\", suspended=\"False\"})) or on() (vector(0) and on() (count(up) > 0)))[28d:5m])",
-          "legendFormat": "attainment"
+          "expr": "1 - (count_over_time(slo:sli:ratio_5m{slo=\"flux-ready\"}[28d]) - sum_over_time(slo:sli:ratio_5m{slo=\"flux-ready\"}[28d])) / 8064",
+          "legendFormat": "attainment",
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.99
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
       },
-      "description": "Share of measured 5-minute samples in the last 28 days where every Kustomization that is not suspended was Ready. Target 99%."
+      "description": "SLO 4 over the 8064 five-minute samples in the last 28 days, from the slo:sli:ratio_5m recording rule, as on the SLO dashboard: the share in which every Kustomization that is not suspended was Ready. Target 99%. A missing sample counts as good.",
+      "links": [
+        {
+          "title": "SLO dashboard",
+          "url": "/d/slo"
+        }
+      ]
     },
     {
       "id": 2,

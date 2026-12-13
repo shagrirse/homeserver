@@ -54,7 +54,9 @@ groups:
         annotations:
           summary: SLO {{ $labels.slo }} spent more than 10% of its 28-day error budget in 3 days
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t1-slo-slow-burn
-          dashboard_url: https://grafana.${DOMAIN}/d/slo
+          subject: SLO {{ $labels.slo }} burn
+          __dashboardUid__: slo
+          __panelId__: "4"
       - uid: t2-node-disk-filling
         title: NodeDiskFilling
         condition: B
@@ -91,7 +93,9 @@ groups:
         annotations:
           summary: '{{ $labels.mountpoint }} on {{ $labels.instance }} is more than 80% full'
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t2-node-disk-filling
-          dashboard_url: https://grafana.${DOMAIN}/d/node
+          subject: '{{ $labels.mountpoint }} on {{ $labels.instance }}'
+          __dashboardUid__: node
+          __panelId__: "3"
       - uid: t3-node-memory-pressure
         title: NodeMemoryPressure
         condition: B
@@ -125,7 +129,7 @@ groups:
         annotations:
           summary: Tasks on {{ $labels.instance }} waited on memory more than 10% of the time over 15 minutes, for 15 minutes
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t3-node-memory-pressure
-          dashboard_url: https://grafana.${DOMAIN}/d/node
+          subject: Memory on {{ $labels.instance }}
       - uid: t4-certificate-expiring
         title: CertificateExpiring
         condition: B
@@ -159,6 +163,7 @@ groups:
         annotations:
           summary: Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in less than 14 days
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t4-certificate-expiring
+          subject: Certificate {{ $labels.exported_namespace }}/{{ $labels.name }}
       - uid: t5-observability-storage-budget
         title: ObservabilityStorageOverBudget
         condition: B
@@ -197,7 +202,7 @@ groups:
         annotations:
           summary: '{{ $labels.store }} uses more than 80% of the storage its PVC claims'
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t5-observability-storage-over-budget
-          dashboard_url: https://grafana.${DOMAIN}/d/node
+          subject: '{{ $labels.store }} storage'
       - uid: t6-container-crash-looping
         title: ContainerCrashLooping
         condition: B
@@ -238,7 +243,7 @@ groups:
         annotations:
           summary: Container {{ $labels.exported_namespace }}/{{ $labels.exported_pod }}/{{ $labels.exported_container }} has been in CrashLoopBackOff for 15 minutes
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t6-container-crash-looping
-          dashboard_url: https://grafana.${DOMAIN}/d/node
+          subject: Container {{ $labels.exported_namespace }}/{{ $labels.exported_pod }}/{{ $labels.exported_container }}
       - uid: t7-slo-budget-exhausted
         title: SLOBudgetExhausted
         condition: B
@@ -274,7 +279,9 @@ groups:
         annotations:
           summary: SLO {{ $labels.slo }} has spent its whole 28-day error budget
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t7-slo-budget-exhausted
-          dashboard_url: https://grafana.${DOMAIN}/d/slo
+          subject: SLO {{ $labels.slo }} budget
+          __dashboardUid__: slo
+          __panelId__: "4"
       - uid: t8-external-dns-sync-stale
         title: ExternalDNSSyncStale
         condition: B
@@ -308,3 +315,4 @@ groups:
         annotations:
           summary: external-dns has not synced its records with Cloudflare for over an hour
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#t8-external-dns-sync-stale
+          subject: external-dns sync

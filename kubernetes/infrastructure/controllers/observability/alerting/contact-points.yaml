@@ -4,8 +4,9 @@
 # (secret-alerting.sops.env) sets on the Grafana container.
 apiVersion: 1
 contactPoints:
-  # One Telegram forum group with a Pages topic and a Tickets topic. Every
-  # message notifies with sound; muting a topic is a per-device setting.
+  # One Telegram forum group with a Pages topic and a Tickets topic. Pages
+  # notify with sound; tickets arrive silently. Messages are Telegram HTML,
+  # so links show as short words (templates.yaml).
   - orgId: 1
     name: telegram-pages
     receivers:
@@ -17,7 +18,7 @@ contactPoints:
           chatid: $TELEGRAM_CHAT_ID
           message_thread_id: $TELEGRAM_PAGES_TOPIC_ID
           message: '{{ template "homeserver.telegram" . }}'
-          parse_mode: None
+          parse_mode: HTML
           disable_web_page_preview: true
   - orgId: 1
     name: telegram-tickets
@@ -30,5 +31,6 @@ contactPoints:
           chatid: $TELEGRAM_CHAT_ID
           message_thread_id: $TELEGRAM_TICKETS_TOPIC_ID
           message: '{{ template "homeserver.telegram" . }}'
-          parse_mode: None
+          parse_mode: HTML
           disable_web_page_preview: true
+          disable_notifications: true

@@ -44,7 +44,9 @@ groups:
         annotations:
           summary: Kustomization {{ $labels.exported_namespace }}/{{ $labels.name }} has not been Ready for 15 minutes
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p1-flux-kustomization-not-ready
-          dashboard_url: https://grafana.${DOMAIN}/d/flux
+          subject: Kustomization {{ $labels.exported_namespace }}/{{ $labels.name }}
+          __dashboardUid__: flux
+          __panelId__: "4"
       - uid: p2-tailnet-route-down
         title: TailnetRouteDown
         condition: B
@@ -84,7 +86,9 @@ groups:
         annotations:
           summary: '{{ $labels.instance }} has failed every probe for over 3 minutes'
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p2-tailnet-route-down
-          dashboard_url: https://grafana.${DOMAIN}/d/slo
+          subject: '{{ $labels.instance }}'
+          __dashboardUid__: slo
+          __panelId__: "5"
       - uid: p3-telemetry-missing
         title: TelemetryMissing
         condition: B
@@ -127,7 +131,7 @@ groups:
         annotations:
           summary: Scrape job {{ $labels.job }} has a target down or no current samples
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p3-telemetry-missing
-          dashboard_url: https://grafana.${DOMAIN}/d/node
+          subject: Scrape job {{ $labels.job }}
       - uid: p4-node-not-ready
         title: NodeNotReady
         condition: B
@@ -160,4 +164,4 @@ groups:
         annotations:
           summary: Node {{ $labels.node }} has not been Ready for 5 minutes
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p4-node-not-ready
-          dashboard_url: https://grafana.${DOMAIN}/d/node
+          subject: Node {{ $labels.node }}

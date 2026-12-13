@@ -39,6 +39,10 @@ spec:
     plugins:
       - victoriametrics-logs-datasource@0.34.0
     grafana.ini:
+      server:
+        # The base of the links Grafana puts in notifications: the silence
+        # link and the panel link with the alert's time range.
+        root_url: https://grafana.${DOMAIN}
       plugins:
         # Grafana 13 otherwise replaces the core datasource plugins shipped in
         # the pinned image (Prometheus included) with their latest release on

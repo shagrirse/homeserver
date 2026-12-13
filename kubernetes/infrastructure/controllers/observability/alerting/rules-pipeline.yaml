@@ -79,4 +79,6 @@ groups:
         annotations:
           summary: Grafana failed to deliver {{ $labels.integration }} notifications in the last 10 minutes
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#notificationsfailing
-          dashboard_url: https://grafana.${DOMAIN}/d/slo
+          subject: '{{ $labels.integration }} notifications'
+          __dashboardUid__: slo
+          __panelId__: "8"
