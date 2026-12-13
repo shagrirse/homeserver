@@ -18,7 +18,7 @@ Grafana on the Pi evaluates the rules against VictoriaMetrics and sends them to 
 
 A page is answered within 30 minutes while you are awake; overnight it is best effort. Grafana resends a page every 4 hours until it resolves or is silenced.
 
-A message is headed by the rule's code, its severity and the alert name, such as **P2 page: TailnetRouteDown**. Below that it lists every alert with the date and time it started, followed by a **Runbook** link to the rule's section here, a **Triage** link to the [Triage dashboard](#triage-dashboard) for the alert's namespace or node (rules that name neither have none), a **Graph** link to the dashboard panel that shows the rule's own series, covering the hour before the alert started up to now (rules with no such panel have none), and a **Silence** link. The Silence link matches the one alert when the message holds one, and every alert of the rule (**Silence all**) when it holds several. When an alert resolves, a **resolved** message in the same topic says how long it lasted. A Datasource alert names the rule whose query failed and the last part of the error, and its Runbook link opens [DatasourceError](#datasourceerror).
+A message is headed by the rule's code, its severity and the alert name, such as **P2 page: TailnetRouteDown**. Below that it lists every alert with the date and time it started, followed by a **Runbook** link to the rule's section here, a **Triage** link to the [Triage dashboard](#triage-dashboard) for the alert's namespace or node (rules that name neither, and messages whose alerts name different ones, have none), a **Graph** link to the dashboard panel that shows the rule's own series, covering the hour before the alert started up to now (rules with no such panel have none), and a **Silence** link. The Silence link matches the one alert when the message holds one, and every alert of the rule (**Silence all**) when it holds several. When an alert resolves, a **resolved** message in the same topic says how long it lasted. A Datasource alert names the rule whose query failed and the last part of the error, and its Runbook link opens [DatasourceError](#datasourceerror).
 
 Grafana, VictoriaMetrics and Alloy all run on the Pi, and nothing outside the Pi watches them. A dead Pi, a Grafana that does not start (a provisioning file it rejects stops it from starting) or a stalled rule evaluation sends nothing. After planned work on the Pi, check by hand that alerting works: see [Watchdog](#watchdog).
 
@@ -28,7 +28,7 @@ The Triage link opens Grafana's Triage dashboard with the alert's namespace or n
 
 - Pods not Ready, with their node.
 - Containers waiting, with the reason (`CrashLoopBackOff`, `ImagePullBackOff`, `CreateContainerConfigError`).
-- Each container's last termination reason: `OOMKilled` means the memory limit is below the container's peak, `Error` a non-zero exit.
+- The last termination reason of each container that restarted in the last 6 hours: `OOMKilled` means the memory limit is below the container's peak, `Error` a non-zero exit.
 - Container restarts per 5 minutes, and the namespace's newest 200 log lines.
 - The node's true conditions and its Ready history.
 
@@ -97,7 +97,7 @@ From the phone: if no [P2](#p2-tailnet-route-down) fired, users are not affected
 
 A scrape job has a target that has been down for 5 minutes, or a job that had samples in the last day has none now. Every other rule needs this telemetry, so alerts that depend on the job hold their last state until it returns. It pages for the jobs that pages and SLOs read (`integrations/*`, `flux-operator`, `kube-state-metrics`, `grafana`). `flux-operator` and `kube-state-metrics` feed only P1, P4 and tickets, so like those their page is held 22:00-08:00. For any other job it arrives in the Tickets topic, also held overnight.
 
-First checks: the `job` label names the scrape job, and `namespace` its namespace where the scrape sets one. The Triage link opens that namespace, or `observability` for the jobs Alloy produces itself (`integrations/*`, `cadvisor`, `flux`); for `flux`, select `flux-system` there. On the Node dashboard, "Scrape targets down" counts the targets with `up == 0`; the query `up == 0` in Explore lists them. A job with no samples at all appears in neither, only in the alert.
+First checks: the `job` label names the scrape job, and `namespace` its namespace where the scrape sets one. The Triage link opens that namespace, or `observability` for the jobs that have none (`integrations/unix`, `cadvisor`, `flux`); for `flux`, select `flux-system` there. Blackbox jobs carry their app's namespace. On the Node dashboard, "Scrape targets down" counts the targets with `up == 0`; the query `up == 0` in Explore lists them. A job with no samples at all appears in neither, only in the alert.
 
 ```sh
 kubectl -n observability get pods

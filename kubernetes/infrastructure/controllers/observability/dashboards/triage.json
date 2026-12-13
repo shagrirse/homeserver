@@ -153,8 +153,8 @@
     {
       "id": 3,
       "type": "table",
-      "title": "Last termination in $namespace",
-      "description": "Why each container last exited: OOMKilled means its memory limit is below its peak, Error means it exited non-zero.",
+      "title": "Recent terminations in $namespace",
+      "description": "Containers that restarted in the last 6 hours, with why they last exited: OOMKilled means the memory limit is below the container's peak, Error a non-zero exit.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -172,7 +172,7 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "max by (exported_pod, exported_container, reason) (kube_pod_container_status_last_terminated_reason{exported_namespace=\"$namespace\"}) > 0",
+          "expr": "max by (exported_pod, exported_container, reason) (kube_pod_container_status_last_terminated_reason{exported_namespace=\"$namespace\"}) > 0 and on (exported_pod, exported_container) (sum by (exported_pod, exported_container) (increase(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\"}[6h])) > 0)",
           "instant": true,
           "range": false,
           "format": "table"

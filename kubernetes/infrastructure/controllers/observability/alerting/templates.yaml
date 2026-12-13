@@ -8,7 +8,8 @@
 # A Datasource alert carries the annotations of the rule whose query failed;
 # its Runbook link opens the DatasourceError section instead of that rule's.
 # triage_path is relative to Grafana's root URL, which only the notification
-# knows.
+# knows. A message whose alerts name different namespaces or nodes has no
+# Triage link, since one link would cover only the first.
 apiVersion: 1
 templates:
   - orgId: 1
@@ -36,7 +37,7 @@ templates:
       {{ range .Alerts.Firing }}- {{ template "homeserver.firing" . }}
       {{ end }}
       {{- with index .Alerts.Firing 0 }}{{ with .Annotations.runbook_url }}<a href="{{ if match "^Datasource" $.CommonLabels.alertname }}{{ reReplaceAll "#.*$" "#datasourceerror" . | html }}{{ else }}{{ html . }}{{ end }}">Runbook</a> · {{ end }}
-      {{- with .Annotations.triage_path }}<a href="{{ html $.ExternalURL }}{{ html . }}">Triage</a> · {{ end }}
+      {{- with .Annotations.triage_path }}{{ $path := . }}{{ $shared := true }}{{ range $.Alerts.Firing }}{{ if ne .Annotations.triage_path $path }}{{ $shared = false }}{{ end }}{{ end }}{{ if $shared }}<a href="{{ html $.ExternalURL }}{{ html . }}">Triage</a> · {{ end }}{{ end }}
       {{- with .PanelURL }}<a href="{{ html . }}">Graph</a> · {{ end }}{{ end }}
       {{- if eq (len .Alerts.Firing) 1 }}<a href="{{ html (index .Alerts.Firing 0).SilenceURL }}">Silence</a>
       {{- else }}<a href="{{ html .ExternalURL }}alerting/silence/new?alertmanager=grafana&amp;matcher={{ printf "alertname=%s" .CommonLabels.alertname | urlquery | html }}">Silence all</a>{{ end }}
