@@ -34,13 +34,15 @@ The Triage link opens Grafana's Triage dashboard with the alert's namespace or n
 
 The dashboard needs Grafana and VictoriaMetrics. When they are down, use the commands in each section instead.
 
+The dashboard and `kubectl get pods` show only pods that exist: a workload scaled to 0, or one whose pod was never created, leaves no row. The commands here list Deployments, StatefulSets and DaemonSets with the pods (`get deploy,sts,ds,pods`), whose READY column shows each workload's ready and desired replicas, so `0/0` or `0/1` stands out.
+
 Grafana and the messages show Singapore time (SGT, UTC+8). Times written inside log lines, such as Pi-hole's, `kubectl` output and the nodes' journals, are UTC, 8 hours behind: a Pi-hole line stamped 13:48 UTC appears in the logs panel at 21:48.
 
 ## Everything is firing
 
 Several rules firing at once usually share one cause. Check the shared parts in this order before working through the sections one by one:
 
-1. Every [P2](#p2-tailnet-route-down) route at once, while the probes still run: Traefik, the wildcard certificate ([T4](#t4-certificate-expiring)) or the node behind them. `kubectl -n traefik get pods` and `kubectl get nodes`.
+1. Every [P2](#p2-tailnet-route-down) route at once, while the probes still run: Traefik, the wildcard certificate ([T4](#t4-certificate-expiring)) or the node behind them. `kubectl -n traefik get deploy,pods` and `kubectl get nodes`.
 2. [P3](#p3-telemetry-missing) for every job, or a [DatasourceError](#datasourceerror): Alloy or VictoriaMetrics is down, so every other rule holds its last state. See [Observability stack down](#observability-stack-down).
 3. Nothing at all, and the [Watchdog](#watchdog) not firing in Grafana: the Pi, Grafana or rule evaluation is down, and no rule can fire. Silence in the Pages topic does not mean healthy.
 
@@ -85,9 +87,9 @@ First checks: the Triage link shows the app's pods that are not Ready, why its c
 
 ```sh
 kubectl get pods -A -o wide | grep -v Running
-kubectl -n traefik get pods
+kubectl -n traefik get deploy,pods
 kubectl get httproutes -A
-kubectl -n <app namespace> get pods
+kubectl -n <app namespace> get deploy,sts,ds,pods
 kubectl -n <app namespace> logs deploy/<app> --tail=100
 ```
 
@@ -102,9 +104,9 @@ A scrape job has a target that has been down for 5 minutes, or a job that had sa
 First checks: the `job` label names the scrape job, and `namespace` its namespace where the scrape sets one. The Triage link opens that namespace, or `observability` for the jobs that have none (`integrations/unix`, `cadvisor`, `flux`); for `flux`, select `flux-system` there. Blackbox jobs carry their app's namespace. On the Node dashboard, "Scrape targets down" counts the targets with `up == 0`; the query `up == 0` in Explore lists them. A job with no samples at all appears in neither, only in the alert.
 
 ```sh
-kubectl -n observability get pods
+kubectl -n observability get deploy,sts,ds,pods
 kubectl -n observability logs ds/alloy --tail=100
-kubectl -n <namespace of the job> get pods
+kubectl -n <namespace of the job> get deploy,sts,ds,pods
 ```
 
 Usual fix: the target's pod is crash looping or gone (fix the workload), or Alloy is stalled ([Observability stack down](#observability-stack-down)). A job removed on purpose, such as an app taken out of the cluster, fires this for a day and then resolves on its own, though nothing recovered: silence it on `job` for 24 hours. A job that stops for longer than a day drops out of the rule the same way. If every job fires at once, or a [DatasourceError](#datasourceerror) names this rule, see [Observability stack down](#observability-stack-down).
@@ -212,7 +214,7 @@ external-dns has not completed a sync with Cloudflare for over an hour, for 15 m
 First checks: the Triage link opens `external-dns`, whose logs show the failing Cloudflare call. On the laptop:
 
 ```sh
-kubectl -n external-dns get pods
+kubectl -n external-dns get deploy,pods
 kubectl -n external-dns logs deploy/external-dns --tail=100
 kubectl get dnsendpoints -A
 ```
@@ -223,7 +225,7 @@ Usual fix: a revoked or narrowed Cloudflare API token (403 in the logs): replace
 
 Always firing while node metrics flow from Alloy through VictoriaMetrics to Grafana's rule evaluation. It sends no notification: its route is muted at all times, and nothing outside the Pi reads its state. What needs a response is the opposite, the Watchdog not firing: telemetry is not reaching Grafana's rules and no other rule can fire, and no message says so. Check it after planned work on the Pi, and when the Pages topic is quieter than the cluster's state suggests:
 
-1. Grafana loads. If it does not, the Pi or Grafana is down: `kubectl get nodes`, then `kubectl -n observability get pods` and `kubectl -n observability logs deploy/grafana --tail=100`. A provisioning file Grafana rejects stops it from starting, and its log names the file.
+1. Grafana loads. If it does not, the Pi or Grafana is down: `kubectl get nodes`, then `kubectl -n observability get deploy,sts,ds,pods` and `kubectl -n observability logs deploy/grafana --tail=100`. A provisioning file Grafana rejects stops it from starting, and its log names the file.
 2. In Alerting, Alert rules, the Watchdog is Firing and its last evaluation is under a minute old. If it is Normal, or not evaluated recently, see [Observability stack down](#observability-stack-down).
 
 ## DatasourceError
@@ -243,7 +245,7 @@ Alloy, VictoriaMetrics or Grafana is down or stalled: [P3](#p3-telemetry-missing
 First checks: the Triage dashboard on `observability`, while Grafana and VictoriaMetrics answer. On the laptop:
 
 ```sh
-kubectl -n observability get pods
+kubectl -n observability get deploy,sts,ds,pods
 kubectl -n observability logs ds/alloy --tail=100
 kubectl -n observability logs sts/victoria-metrics-victoria-metrics-single-server --tail=100
 kubectl -n observability logs deploy/grafana --tail=100
