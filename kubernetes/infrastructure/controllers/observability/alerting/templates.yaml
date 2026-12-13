@@ -1,0 +1,50 @@
+# Notification templates. Grafana does not substitute environment variables
+# in template content, so $-prefixed template variables need no escaping.
+# Messages are Telegram HTML (parse_mode HTML in contact-points.yaml): every
+# value from labels, annotations or Grafana passes through html, or Telegram
+# rejects the message. Telegram also rejects a message cut at its 4096
+# character limit inside a tag, so the long silence link appears once per
+# message: the alert's own when there is one, otherwise one matching the rule.
+# A Datasource alert carries the annotations of the rule whose query failed;
+# its Runbook link opens the DatasourceError section instead of that rule's.
+# triage_path is relative to Grafana's root URL, which only the notification
+# knows. A message whose alerts name different namespaces or nodes has no
+# Triage link, since one link would cover only the first.
+apiVersion: 1
+templates:
+  - orgId: 1
+    name: homeserver
+    template: |
+      {{ define "homeserver.time" }}{{ . | tz "Asia/Singapore" | date "2 Jan 15:04" }} SGT{{ end }}
+
+      {{ define "homeserver.headline" -}}
+      <b>{{ with .CommonLabels.rule }}{{ if match "^[PT][0-9]+$" . }}{{ . }} {{ end }}{{ end }}{{ .CommonLabels.severity | html }}: {{ .CommonLabels.alertname | html }}</b>
+      {{- end }}
+
+      {{ define "homeserver.firing" -}}
+      {{ if .Annotations.Error }}{{ .Labels.rulename | html }} cannot run its query: {{ reReplaceAll "^.*: " "" .Annotations.Error | html }}
+      {{- else if eq .Labels.alertname "DatasourceNoData" }}{{ .Labels.rulename | html }} returned no data
+      {{- else }}{{ .Annotations.summary | html }}{{ end }}, since {{ template "homeserver.time" .StartsAt }}
+      {{- end }}
+
+      {{ define "homeserver.resolved" -}}
+      {{ if .Labels.rulename }}{{ .Labels.rulename | html }} query{{ else }}{{ .Annotations.subject | html }}{{ end }} recovered after {{ reReplaceAll "([hm])0[ms]$" "$1" (reReplaceAll "m0s$" "m" ((.EndsAt.Sub .StartsAt).Round 60000000000).String) }}
+      {{- end }}
+
+      {{ define "homeserver.telegram" -}}
+      {{ if .Alerts.Firing -}}
+      {{ template "homeserver.headline" . }}
+      {{ range .Alerts.Firing }}- {{ template "homeserver.firing" . }}
+      {{ end }}
+      {{- with index .Alerts.Firing 0 }}{{ with .Annotations.runbook_url }}<a href="{{ if match "^Datasource" $.CommonLabels.alertname }}{{ reReplaceAll "#.*$" "#datasourceerror" . | html }}{{ else }}{{ html . }}{{ end }}">Runbook</a> · {{ end }}
+      {{- with .Annotations.triage_path }}{{ $path := . }}{{ $shared := true }}{{ range $.Alerts.Firing }}{{ if ne .Annotations.triage_path $path }}{{ $shared = false }}{{ end }}{{ end }}{{ if $shared }}<a href="{{ html $.ExternalURL }}{{ html . }}">Triage</a> · {{ end }}{{ end }}
+      {{- with .PanelURL }}<a href="{{ html . }}">Graph</a> · {{ end }}{{ end }}
+      {{- if eq (len .Alerts.Firing) 1 }}<a href="{{ html (index .Alerts.Firing 0).SilenceURL }}">Silence</a>
+      {{- else }}<a href="{{ html .ExternalURL }}alerting/silence/new?alertmanager=grafana&amp;matcher={{ printf "alertname=%s" .CommonLabels.alertname | urlquery | html }}">Silence all</a>{{ end }}
+      {{ end }}
+      {{- if .Alerts.Resolved }}{{ if .Alerts.Firing }}
+      {{ end }}<b>{{ with .CommonLabels.rule }}{{ if match "^[PT][0-9]+$" . }}{{ . }} {{ end }}{{ end }}resolved: {{ .CommonLabels.alertname | html }}</b>
+      {{ range .Alerts.Resolved }}- {{ template "homeserver.resolved" . }}
+      {{ end }}
+      {{- end }}
+      {{- end }}

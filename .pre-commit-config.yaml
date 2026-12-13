@@ -76,7 +76,7 @@ repos:
         language: pygrep
         entry: 'ENC\[AES256_GCM'
         args: [--negate]
-        files: .+\.sops\.ya?ml$
+        files: .+\.sops\.(ya?ml|env)$
       - id: sops-commits
         name: SOPS files are encrypted in every pushed commit
         language: script

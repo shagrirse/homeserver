@@ -269,7 +269,9 @@ spec:
           // (__param_hostname). The request goes through the shared Gateway's
           // routing, the wildcard certificate and the app. A new route adds
           // its target here; a path that redirects needs its final URL,
-          // because a followed redirect loses the Host override.
+          // because a followed redirect loses the Host override. Each target's
+          // namespace label names the namespace of the app behind it, which
+          // the P2 alert carries into its Triage link.
           // The DNS probe asks Pi-hole's Service for a name tailnet devices
           // resolve, so FTL and the upstream resolvers both have to answer.
           prometheus.exporter.blackbox "probes" {
@@ -302,6 +304,7 @@ spec:
               module  = "https_2xx"
               labels  = {
                 "__param_hostname" = "grafana.${DOMAIN}",
+                "namespace"        = "observability",
               }
             }
 
@@ -311,6 +314,7 @@ spec:
               module  = "https_2xx"
               labels  = {
                 "__param_hostname" = "pihole.${DOMAIN}",
+                "namespace"        = "pihole",
               }
             }
 
@@ -318,6 +322,9 @@ spec:
               name    = "pihole-dns"
               address = "pihole-dns.pihole.svc.cluster.local:53"
               module  = "dns_udp"
+              labels  = {
+                "namespace" = "pihole",
+              }
             }
           }
 

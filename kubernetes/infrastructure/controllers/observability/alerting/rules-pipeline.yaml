@@ -1,0 +1,84 @@
+# Rules about the alerting pipeline itself.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: pipeline
+    folder: Homeserver
+    interval: 1m
+    rules:
+      # Always firing while node metrics flow from Alloy through
+      # VictoriaMetrics to Grafana's rule evaluation. Missing data or a
+      # failing query resolves it rather than raising a Datasource alert, so
+      # its state alone shows whether telemetry reaches the rules.
+      - uid: watchdog
+        title: Watchdog
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: sum(up{job="integrations/unix"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 0s
+        noDataState: OK
+        execErrState: OK
+        labels:
+          severity: heartbeat
+          rule: watchdog
+        annotations:
+          summary: Telemetry reaches Grafana's rule evaluation
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#watchdog
+      # Notifications Grafana gave up on after its retries, per integration
+      # type: a revoked bot token, a changed chat ID or a deleted topic.
+      - uid: notifications-failing
+        title: NotificationsFailing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # The labelled counter appears only at the first failure.
+              # increase_pure counts that first sample from 0, where increase
+              # can drop it when it is large.
+              expr: sum by (integration) (increase_pure(grafana_alerting_notifications_failed_total[10m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: delivery
+          rule: notifications
+        annotations:
+          summary: Grafana failed to deliver {{ $labels.integration }} notifications in the last 10 minutes
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#notificationsfailing
+          subject: '{{ $labels.integration }} notifications'
+          __dashboardUid__: slo
+          __panelId__: "8"

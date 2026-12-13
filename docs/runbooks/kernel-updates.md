@@ -20,6 +20,10 @@ uname -r                            # the running kernel
 
 No `/var/run/reboot-required` file means nothing is pending.
 
+## Silence alerts first
+
+A reboot takes every route down, so P2 (tailnet route down) pages within four minutes, and P3 and P4 can follow. In Grafana, open Alerting, Silences, New silence, and match `severity=~page|ticket` until 30 minutes from now. The silence is stored on Grafana's volume, so it holds through the reboot. Grafana runs on the Pi, so a Pi that does not come back sends nothing: run the checks under Verify yourself. Expire the silence only once P2 shows Normal in Grafana (it keeps firing for 5 minutes after the probes recover), or let it run out. See [alerts](alerts.md).
+
 ## Reboot
 
 From the workstation:

@@ -1,0 +1,172 @@
+# Pages: a user-facing failure, or the telemetry every other rule depends on.
+# Each query returns one series per object in every state (0 or 1 rather than
+# no series when healthy), so KeepLast holds the current state while
+# telemetry is missing instead of raising DatasourceNoData alerts; P3 and the
+# heartbeat report the missing telemetry.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: pages
+    folder: Homeserver
+    interval: 30s
+    rules:
+      - uid: p1-flux-kustomization-not-ready
+        title: FluxKustomizationNotReady
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max by (exported_namespace, name) (flux_resource_info{kind="Kustomization", suspended="False", ready!="True"})
+                or max by (exported_namespace, name) (flux_resource_info{kind="Kustomization", suspended="False"}) * 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        for: 15m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: page
+          rule: P1
+        annotations:
+          summary: Kustomization {{ $labels.exported_namespace }}/{{ $labels.name }} has not been Ready for 15 minutes
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p1-flux-kustomization-not-ready
+          subject: Kustomization {{ $labels.exported_namespace }}/{{ $labels.name }}
+          __dashboardUid__: flux
+          __panelId__: "4"
+      - uid: p2-tailnet-route-down
+        title: TailnetRouteDown
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # The probes run every 30s: a maximum of 0 over 90s is three
+              # consecutive failures.
+              expr: max by (job, instance, namespace) (max_over_time(probe_success{job=~"integrations/blackbox/.+"}[90s]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        # Three failures held for 2 minutes, about 3.5 minutes of failing
+        # probes: a blip that heals itself, or Grafana's own restart, does
+        # not page. Firing holds for 5 minutes after the probes pass, so a
+        # flapping route stays one alert.
+        for: 2m
+        keepFiringFor: 5m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: page
+          rule: P2
+        annotations:
+          summary: '{{ $labels.instance }} has failed every probe for over 3 minutes'
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p2-tailnet-route-down
+          subject: '{{ $labels.instance }}'
+          triage_path: d/triage?var-namespace={{ $labels.namespace }}
+          __dashboardUid__: slo
+          __panelId__: "5"
+      - uid: p3-telemetry-missing
+        title: TelemetryMissing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              # 1 per scrape job with every target up; 0 when a target is down
+              # or the job, scraped at some point in the last day, has no
+              # current samples at all. A job gone for over a day drops out
+              # and resolves. With Alloy down as a whole, every job fires.
+              # namespace, where the scrape sets it, is the job's namespace;
+              # jobs Alloy produces itself have none.
+              expr: >-
+                min by (job, namespace) (up)
+                or on (job) count by (job, namespace) (last_over_time(up[1d])) * 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        for: 5m
+        # No data means no up sample in the last day. A failing query is
+        # VictoriaMetrics down: Grafana raises a DatasourceError alert, which
+        # pages. Jobs that no page depends on route to the Tickets topic
+        # (policies.yaml).
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: page
+          rule: P3
+        annotations:
+          summary: Scrape job {{ $labels.job }} has a target down or no current samples
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p3-telemetry-missing
+          subject: Scrape job {{ $labels.job }}
+          triage_path: d/triage?var-namespace={{ or $labels.namespace "observability" }}
+      - uid: p4-node-not-ready
+        title: NodeNotReady
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: victoria-metrics
+            model:
+              refId: A
+              instant: true
+              expr: max by (node) (kube_node_status_condition{condition="Ready", status="true"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        for: 5m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        labels:
+          severity: page
+          rule: P4
+        annotations:
+          summary: Node {{ $labels.node }} has not been Ready for 5 minutes
+          runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#p4-node-not-ready
+          subject: Node {{ $labels.node }}
+          triage_path: d/triage?var-node={{ $labels.node }}
