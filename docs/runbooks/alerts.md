@@ -18,7 +18,7 @@ Grafana on the Pi evaluates the rules against VictoriaMetrics and sends them to 
 
 A page is answered within 30 minutes while you are awake; overnight it is best effort. Grafana resends a page every 4 hours until it resolves or is silenced.
 
-A message is headed by the rule's code, its severity and the alert name, such as **P2 page: TailnetRouteDown**. Below that it lists every alert with the date and time it started, followed by a **Runbook** link to the rule's section here, a **Triage** link to the [Triage dashboard](#triage-dashboard) for the alert's namespace or node (rules that name neither, and messages whose alerts name different ones, have none), a **Graph** link to the dashboard panel that shows the rule's own series, covering the hour before the alert started up to now (rules with no such panel have none), and a **Silence** link. The Silence link matches the one alert when the message holds one, and every alert of the rule (**Silence all**) when it holds several. When an alert resolves, a **resolved** message in the same topic says how long it lasted. A Datasource alert names the rule whose query failed and the last part of the error, and its Runbook link opens [DatasourceError](#datasourceerror).
+A message is headed by the rule's code, its severity and the alert name, such as **P2 page: TailnetRouteDown**. Below that it lists every alert with the date and time it started in Singapore time (SGT), followed by a **Runbook** link to the rule's section here, a **Triage** link to the [Triage dashboard](#triage-dashboard) for the alert's namespace or node (rules that name neither, and messages whose alerts name different ones, have none), a **Graph** link to the dashboard panel that shows the rule's own series, covering the hour before the alert started up to now (rules with no such panel have none), and a **Silence** link. The Silence link matches the one alert when the message holds one, and every alert of the rule (**Silence all**) when it holds several. When an alert resolves, a **resolved** message in the same topic says how long it lasted. A Datasource alert names the rule whose query failed and the last part of the error, and its Runbook link opens [DatasourceError](#datasourceerror).
 
 Grafana, VictoriaMetrics and Alloy all run on the Pi, and nothing outside the Pi watches them. A dead Pi, a Grafana that does not start (a provisioning file it rejects stops it from starting) or a stalled rule evaluation sends nothing. After planned work on the Pi, check by hand that alerting works: see [Watchdog](#watchdog).
 
@@ -33,6 +33,8 @@ The Triage link opens Grafana's Triage dashboard with the alert's namespace or n
 - The node's true conditions and its Ready history.
 
 The dashboard needs Grafana and VictoriaMetrics. When they are down, use the commands in each section instead.
+
+Grafana and the messages show Singapore time (SGT, UTC+8). Times written inside log lines, such as Pi-hole's, `kubectl` output and the nodes' journals, are UTC, 8 hours behind: a Pi-hole line stamped 13:48 UTC appears in the logs panel at 21:48.
 
 ## Everything is firing
 

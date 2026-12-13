@@ -15,7 +15,7 @@ templates:
   - orgId: 1
     name: homeserver
     template: |
-      {{ define "homeserver.time" }}{{ . | tz "Asia/Singapore" | date "2 Jan 15:04" }}{{ end }}
+      {{ define "homeserver.time" }}{{ . | tz "Asia/Singapore" | date "2 Jan 15:04" }} SGT{{ end }}
 
       {{ define "homeserver.headline" -}}
       <b>{{ with .CommonLabels.rule }}{{ if match "^[PT][0-9]+$" . }}{{ . }} {{ end }}{{ end }}{{ .CommonLabels.severity | html }}: {{ .CommonLabels.alertname | html }}</b>

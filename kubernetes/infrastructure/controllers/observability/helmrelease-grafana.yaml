@@ -39,6 +39,10 @@ spec:
     plugins:
       - victoriametrics-logs-datasource@0.34.0
     grafana.ini:
+      # Dashboards show Singapore time on every device, matching the alert
+      # messages and the quiet hours in alerting/. Stored data stays UTC.
+      date_formats:
+        default_timezone: Asia/Singapore
       server:
         # The base of the links Grafana puts in notifications: the silence
         # link and the panel link with the alert's time range.
