@@ -25,6 +25,8 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
+  retryInterval: 2m
+  timeout: 10m
   sourceRef:
     kind: GitRepository
     name: gateway-api
@@ -56,6 +58,8 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
+  retryInterval: 2m
+  timeout: 10m
   sourceRef:
     kind: GitRepository
     name: prometheus-operator-crds
@@ -86,6 +90,8 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
+  retryInterval: 2m
+  timeout: 10m
   sourceRef:
     kind: GitRepository
     name: external-dns-crds
@@ -136,6 +142,7 @@ spec:
     - name: infra-controllers
   interval: 1h
   retryInterval: 2m
+  timeout: 10m
   sourceRef:
     kind: GitRepository
     name: flux-system

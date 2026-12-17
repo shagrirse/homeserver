@@ -36,9 +36,14 @@ groups:
                 or on () (vector(0) and on () (count(up) > 0))
         labels:
           slo: tailnet-routes
-      # SLO 4: whether every unsuspended Kustomization is Ready at the
-      # 5-minute sample. No Flux series while other telemetry flows counts
-      # as not Ready.
+      # SLO 4: whether no unsuspended Kustomization is failing at the
+      # 5-minute sample, that is Ready=False for a reason of its own. Every
+      # scheduled reconcile holds Ready=Unknown (Progressing) while it runs,
+      # and a dependent that starts meanwhile goes Ready=False
+      # (DependencyNotReady) until its retry; neither is a failure. A
+      # reconcile that never finishes ends Ready=False at its timeout, and
+      # P1 pages on any Kustomization not Ready for 15 minutes. No Flux
+      # series while other telemetry flows counts as failing.
       - uid: slo-flux-ready
         title: SLIFluxReady
         record:
@@ -55,7 +60,10 @@ groups:
               refId: A
               instant: true
               expr: >-
-                (count(flux_resource_info{kind="Kustomization", suspended="False", ready="True"}) == bool count(flux_resource_info{kind="Kustomization", suspended="False"}))
+                (
+                  count(flux_resource_info{kind="Kustomization", suspended="False", ready="False", reason!="DependencyNotReady"})
+                  or on () count(flux_resource_info{kind="Kustomization", suspended="False"}) * 0
+                ) == bool 0
                 or on () (vector(0) and on () (count(up) > 0))
         labels:
           slo: flux-ready
