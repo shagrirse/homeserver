@@ -12,7 +12,7 @@ Monitoring should measure what "working" means for the people who use the system
 - Four SLOs over rolling 28-day windows. Internal targets, no SLA.
 - Public visitor loads a site published through the Cloudflare Tunnel: availability 99.5% (successful / valid requests), latency 99% of requests under 500 ms.
 - Operator uses self-hosted apps over the tailnet: availability 99% across tailnet routes.
-- Operator ships a change: 99% of 5-minute samples have all Flux Kustomizations Ready.
+- Operator ships a change: 99% of 5-minute samples have no Flux Kustomization failing (Ready=False). A reconcile in progress (Ready=Unknown) and a dependent waiting on it (DependencyNotReady) are not failures: every scheduled reconcile passes through them, so counting them turns routine reconciles into budget burn.
 - The public journey is measured along its full path by a synthetic probe from outside the tailnet (DNS, Cloudflare edge, tunnel, Traefik, app); Traefik metrics separate tunnel failures from app failures.
 - Error budget policy: a fast budget burn notifies the operator; an exhausted budget pauses new apps and infrastructure experiments until reliability recovers.
 

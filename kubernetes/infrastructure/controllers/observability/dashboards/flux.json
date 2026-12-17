@@ -24,7 +24,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "SLO 4: Kustomizations Ready, 28 days",
+      "title": "SLO 4: no Kustomization failing, 28 days",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -71,7 +71,7 @@
         },
         "overrides": []
       },
-      "description": "SLO 4 over the 8064 five-minute samples in the last 28 days, from the slo:sli:ratio_5m recording rule, as on the SLO dashboard: the share in which every Kustomization that is not suspended was Ready. Target 99%. A missing sample counts as good.",
+      "description": "SLO 4 over the 8064 five-minute samples in the last 28 days, from the slo:sli:ratio_5m recording rule, as on the SLO dashboard: the share in which no Kustomization that is not suspended was failing (Ready=False other than DependencyNotReady). Target 99%. A missing sample counts as good.",
       "links": [
         {
           "title": "SLO dashboard",
@@ -132,7 +132,7 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "All Kustomizations Ready",
+      "title": "No Kustomization failing",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria-metrics"
@@ -150,8 +150,8 @@
             "type": "prometheus",
             "uid": "victoria-metrics"
           },
-          "expr": "((count(flux_resource_info{kind=\"Kustomization\", suspended=\"False\", ready=\"True\"}) == bool count(flux_resource_info{kind=\"Kustomization\", suspended=\"False\"})) or on() (vector(0) and on() (count(up) > 0)))",
-          "legendFormat": "all ready"
+          "expr": "((count(flux_resource_info{kind=\"Kustomization\", suspended=\"False\", ready=\"False\", reason!=\"DependencyNotReady\"}) or on() count(flux_resource_info{kind=\"Kustomization\", suspended=\"False\"}) * 0) == bool 0) or on() (vector(0) and on() (count(up) > 0))",
+          "legendFormat": "none failing"
         }
       ],
       "fieldConfig": {
@@ -160,7 +160,7 @@
         },
         "overrides": []
       },
-      "description": "1 when every Kustomization that is not suspended is Ready; 0 when one is not, or when the operator reports nothing while scraping works."
+      "description": "The SLO 4 SLI: 1 when no Kustomization that is not suspended is Ready=False for a reason of its own; 0 when one is, or when the operator reports nothing while scraping works. A reconcile in progress (Ready=Unknown) and a dependent waiting on it (DependencyNotReady) are not failures; the Not Ready table shows them."
     },
     {
       "id": 4,

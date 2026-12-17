@@ -127,9 +127,9 @@ Usual fix: for the worker VM see the [worker VM runbook](worker-vm.md); restart 
 
 ## T1: SLO slow burn
 
-SLO 3 (tailnet routes, from the probes) or SLO 4 (Flux Kustomizations Ready) spent more than 10% of its 28-day error budget in the last 3 days, and is still burning over the last 6 hours. The `slo` label names it (`tailnet-routes` or `flux-ready`).
+SLO 3 (tailnet routes, from the probes) or SLO 4 (no Flux Kustomization failing) spent more than 10% of its 28-day error budget in the last 3 days, and is still burning over the last 6 hours. The `slo` label names it (`tailnet-routes` or `flux-ready`).
 
-First checks: the SLO dashboard shows the SLI per sample and the burn rates. For `tailnet-routes`, the probe panels show which target fails; for `flux-ready`, the Flux dashboard shows which Kustomization is not Ready.
+First checks: the SLO dashboard shows the SLI per sample and the burn rates. For `tailnet-routes`, the probe panels show which target fails; for `flux-ready`, the Flux dashboard's Not Ready table shows which Kustomization is failing; only Ready=False for a reason other than DependencyNotReady counts.
 
 Usual fix: find and fix the repeated cause (a flapping app, a slow node, a release that keeps failing). If the budget runs out, [T7](#t7-slo-budget-exhausted) fires and [ADR 0011](../adr/0011-slo-targets.md)'s policy applies.
 

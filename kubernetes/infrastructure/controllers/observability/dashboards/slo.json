@@ -222,7 +222,7 @@
         },
         "overrides": []
       },
-      "description": "Share of the 8064 five-minute samples in the last 28 days in which the journey was good: tailnet-routes is SLO 3 (blackbox probes of every tailnet route and Pi-hole DNS), flux-ready is SLO 4 (every Kustomization Ready). Both target 99% (ADR 0011). A missing sample counts as good: no sample is written while the Pi, Grafana or VictoriaMetrics is down.",
+      "description": "Share of the 8064 five-minute samples in the last 28 days in which the journey was good: tailnet-routes is SLO 3 (blackbox probes of every tailnet route and Pi-hole DNS), flux-ready is SLO 4 (no Kustomization failing to reconcile). Both target 99% (ADR 0011). A missing sample counts as good: no sample is written while the Pi, Grafana or VictoriaMetrics is down.",
       "options": {
         "reduceOptions": {
           "calcs": [
