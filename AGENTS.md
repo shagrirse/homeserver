@@ -4,7 +4,7 @@ Single source of truth for a homeserver k3s cluster (a Raspberry Pi 5 server plu
 - No plaintext secrets, real domain, LAN IPs/subnets or host inventory in git: secrets are `*.sops.yaml` (SOPS + age), and only `provision/inventory.example.yml` is committed (`inventory.yml` is gitignored).
 - Never `sops -d` to stdout or read the age key (`~/.config/sops/age/keys.txt`); edit with `sops <file>`.
 - Agents are read-only against the node and cluster: changes arrive only via a merged PR (Flux applies it within minutes) or provisioning the human runs.
-- Allowed: `kubectl get/describe/logs/wait`, `flux get`, `just provision-check`, requests to served endpoints. Never: other `kubectl` writes (incl. `rollout restart`), `flux reconcile/suspend/resume`, `just provision`, changes over SSH.
+- Allowed: `kubectl get/describe/logs/wait`, `flux get`, `just provision-check`, requests to served endpoints. Never: other `kubectl` writes (incl. `rollout restart`), `flux reconcile/suspend/resume`, `just provision`, `just grafana-cloud`, changes over SSH.
 - Never read Secret values from the cluster; `kubectl describe secret` shows key names.
 - Work on a branch; never `git push` unless the human says so; the human merges PRs.
 - Images pinned by digest and runnable on their node (arm64 Pi, amd64 worker, multi-arch for DaemonSets); the Pi has 8GB and the worker 24GB, so every workload sets requests and limits.
@@ -16,6 +16,7 @@ Single source of truth for a homeserver k3s cluster (a Raspberry Pi 5 server plu
 - `kubernetes/infrastructure/`: `controllers/` (Traefik, cert-manager, external-dns, observability), then `configs/` (Gateway, issuers, wildcard cert, cloudflared).
 - `kubernetes/apps/`: one directory per app (`pihole/`), applied by the `apps` Flux Kustomization after the platform layers.
 - `tailscale/`: tailnet policy, applied by `.github/workflows/`.
+- `grafana-cloud/`: OpenTofu for Grafana Cloud IRM, applied by `.github/workflows/`.
 - `templates/app/`: skeleton for `kubernetes/apps/<app>/`.
 - `docs/adr/`: decision records; add one for any architectural choice.
 - `docs/runbooks/`: operational procedures.
@@ -27,5 +28,6 @@ Single source of truth for a homeserver k3s cluster (a Raspberry Pi 5 server plu
 ## Commands
 - `just lint`: all pre-commit checks. `just validate`: render and schema-check the Flux manifests ([0018](docs/adr/0018-manifest-validation.md)). `just scan-history`: gitleaks over full history.
 - `just provision-deps` / `provision-check` / `provision` / `kubeconfig`: node provisioning ([runbook](docs/runbooks/provision-node.md)).
+- `just grafana-cloud plan|apply`: Grafana Cloud IRM ([runbook](docs/runbooks/grafana-cloud.md)). `just test-grafana-cloud`: its wrapper prints no private values.
 ## Docs
-- Runbooks: [alerts](docs/runbooks/alerts.md), [secrets](docs/runbooks/secrets.md), [Flux](docs/runbooks/maintain-flux.md), [kernel updates](docs/runbooks/kernel-updates.md), [tailnet policy](docs/runbooks/tailscale-policy.md), [secret leak](docs/runbooks/secret-leak.md), [tailnet DNS](docs/runbooks/tailnet-dns.md), [worker VM](docs/runbooks/worker-vm.md). Decisions: [ADRs](docs/adr/README.md).
+- Runbooks: [alerts](docs/runbooks/alerts.md), [secrets](docs/runbooks/secrets.md), [Flux](docs/runbooks/maintain-flux.md), [kernel updates](docs/runbooks/kernel-updates.md), [tailnet policy](docs/runbooks/tailscale-policy.md), [Grafana Cloud](docs/runbooks/grafana-cloud.md), [secret leak](docs/runbooks/secret-leak.md), [tailnet DNS](docs/runbooks/tailnet-dns.md), [worker VM](docs/runbooks/worker-vm.md). Decisions: [ADRs](docs/adr/README.md).

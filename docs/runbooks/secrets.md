@@ -6,6 +6,7 @@ All secrets are committed encrypted with [SOPS](https://github.com/getsops/sops)
 | --- | --- |
 | `provision/*.sops.yaml` | Personal key |
 | `kubernetes/**/*.sops.yaml`, `kubernetes/**/*.sops.env` | Personal key and cluster key (Flux decrypts in-cluster) |
+| `grafana-cloud/*.sops.env` | Personal key and Grafana Cloud CI key ([runbook](grafana-cloud.md)) |
 
 Why the cluster has its own key: [ADR 0004](../adr/0004-cluster-age-key.md).
 
