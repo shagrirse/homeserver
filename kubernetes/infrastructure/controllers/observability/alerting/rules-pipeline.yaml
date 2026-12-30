@@ -7,9 +7,9 @@ groups:
     interval: 1m
     rules:
       # Always firing while node metrics flow from Alloy through
-      # VictoriaMetrics to Grafana's rule evaluation. Missing data or a
-      # failing query resolves it rather than raising a Datasource alert, so
-      # its state alone shows whether telemetry reaches the rules.
+      # VictoriaMetrics to Grafana's rule evaluation and Telegram accepts
+      # messages. Missing data or a failing query resolves it rather than
+      # raising a Datasource alert, which stops the pings to Grafana Cloud IRM.
       - uid: watchdog
         title: Watchdog
         condition: B
@@ -22,7 +22,14 @@ groups:
             model:
               refId: A
               instant: true
-              expr: sum(up{job="integrations/unix"})
+              # Empty while Telegram deliveries failed in both of the last two
+              # 6-minute windows. Grafana retries a rejected message after 5
+              # minutes, so a lasting failure fills both and one failure does
+              # not.
+              expr: >-
+                sum(up{job="integrations/unix"}) unless (
+                sum(increase_pure(grafana_alerting_notifications_failed_total{integration="telegram"}[6m])) > 0
+                and sum(increase_pure(grafana_alerting_notifications_failed_total{integration="telegram"}[6m] offset 6m)) > 0)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -40,7 +47,7 @@ groups:
           severity: heartbeat
           rule: watchdog
         annotations:
-          summary: Telemetry reaches Grafana's rule evaluation
+          summary: Telemetry reaches Grafana's rule evaluation and Telegram accepts messages
           runbook_url: https://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#watchdog
       # Notifications Grafana gave up on after its retries, per integration
       # type: a revoked bot token, a changed chat ID or a deleted topic.
@@ -58,8 +65,9 @@ groups:
               instant: true
               # The labelled counter appears only at the first failure.
               # increase_pure counts that first sample from 0, where increase
-              # can drop it when it is large.
-              expr: sum by (integration) (increase_pure(grafana_alerting_notifications_failed_total[10m]))
+              # can drop it when it is large. Failed webhooks are pings to
+              # Grafana Cloud IRM, which notices the missing ones itself.
+              expr: sum by (integration) (increase_pure(grafana_alerting_notifications_failed_total{integration!="webhook"}[10m]))
           - refId: B
             datasourceUid: __expr__
             model:

@@ -1,6 +1,6 @@
 # Respond to alerts
 
-Every alert rule in [`alerting/`](../../kubernetes/infrastructure/controllers/observability/alerting/) has a section here: what to do from a phone, what it means, what to check first, and the usual fix. Each message links to its section (`runbook_url`), which is on GitHub, so this page still opens when the tailnet or the cluster is down. [ADR 0013](../adr/0013-alerting.md) records the design.
+Every alert rule in [`alerting/`](../../kubernetes/infrastructure/controllers/observability/alerting/) has a section here: what to do from a phone, what it means, what to check first, and the usual fix. Each message links to its section (`runbook_url`), which is on GitHub, so this page still opens when the cluster is down; a phone on the tailnet must disconnect first, because [its DNS runs on the Pi](tailnet-dns.md#when-the-pi-is-down). [ADR 0013](../adr/0013-alerting.md) records the design.
 
 The commands need the cluster's kubeconfig, which `just kubeconfig` writes ([provision a node](provision-node.md)). Point `KUBECONFIG` at it, or pass `--kubeconfig`, before running any of them: a bare `kubectl` uses your default context, which may be another cluster.
 
@@ -14,13 +14,13 @@ Grafana on the Pi evaluates the rules against VictoriaMetrics and sends them to 
 | Ticket (T1-T8), and P3 for a job no page or SLO reads | Tickets, silent | one message per alert | every 24 hours (T7 weekly) | held until 08:00 |
 | `DatasourceError` and `DatasourceNoData` | Pages | one message | every 4 hours | sent |
 | `NotificationsFailing` | Pages and Tickets | one message per integration | every 4 hours | sent |
-| `Watchdog` | none | | | |
+| `Watchdog` | none: pings Grafana Cloud IRM | | every 2 to 3 minutes | sent |
 
 A page is answered within 30 minutes while you are awake; overnight it is best effort. Grafana resends a page every 4 hours until it resolves or is silenced.
 
 A message is headed by the rule's code, its severity and the alert name, such as **P2 page: TailnetRouteDown**. Below that it lists every alert with the date and time it started in Singapore time (SGT), followed by a **Runbook** link to the rule's section here, a **Triage** link to the [Triage dashboard](#triage-dashboard) for the alert's namespace or node (rules that name neither, and messages whose alerts name different ones, have none), a **Graph** link to the dashboard panel that shows the rule's own series, covering the hour before the alert started up to now (rules with no such panel have none), and a **Silence** link. The Silence link matches the one alert when the message holds one, and every alert of the rule (**Silence all**) when it holds several. When an alert resolves, a **resolved** message in the same topic says how long it lasted. A Datasource alert names the rule whose query failed and the last part of the error, and its Runbook link opens [DatasourceError](#datasourceerror).
 
-Grafana, VictoriaMetrics and Alloy all run on the Pi, and nothing outside the Pi watches them. A dead Pi, a Grafana that does not start (a provisioning file it rejects stops it from starting) or a stalled rule evaluation sends nothing. After planned work on the Pi, check by hand that alerting works: see [Watchdog](#watchdog).
+Grafana, VictoriaMetrics and Alloy all run on the Pi, so the [Watchdog](#watchdog) pings Grafana Cloud IRM, outside the Pi. When no ping arrives for 10 minutes, IRM sends **Homeserver alerting has gone silent** through its own Telegram bot, then by email. That covers a dead Pi, a Grafana that does not start (a provisioning file it rejects stops it from starting), a stalled rule evaluation, missing telemetry and Telegram deliveries that keep failing.
 
 ## Triage dashboard
 
@@ -44,22 +44,24 @@ Several rules firing at once usually share one cause. Check the shared parts in 
 
 1. Every [P2](#p2-tailnet-route-down) route at once, while the probes still run: Traefik, the wildcard certificate ([T4](#t4-certificate-expiring)) or the node behind them. `kubectl -n traefik get deploy,pods` and `kubectl get nodes`.
 2. [P3](#p3-telemetry-missing) for every job, or a [DatasourceError](#datasourceerror): Alloy or VictoriaMetrics is down, so every other rule holds its last state. See [Observability stack down](#observability-stack-down).
-3. Nothing at all, and the [Watchdog](#watchdog) not firing in Grafana: the Pi, Grafana or rule evaluation is down, and no rule can fire. Silence in the Pages topic does not mean healthy.
+3. Only the page from Grafana Cloud IRM: the Pi, Grafana or rule evaluation is down and no rule can fire, or Telegram delivery is failing. See [Watchdog](#watchdog).
 
 ## Silences
 
-A message's **Silence** link opens Grafana's new-silence form with the matchers filled in: set the end time and save. To silence one of several alerts in a message, narrow the matchers there, for example by `instance`. Silence alerts before planned work that will trip them, such as a reboot ([kernel updates](kernel-updates.md)) or removing a scrape target. In Grafana, open Alerting, Silences, New silence, match on `alertname` or on the object's label (for example `node=pi`), and set an end time a little after the work should finish. Silences are stored on Grafana's volume, so they survive a Grafana restart or a node reboot.
+A message's **Silence** link opens Grafana's new-silence form with the matchers filled in: set the end time and save. To silence one of several alerts in a message, narrow the matchers there, for example by `instance`. Silence alerts before planned work that will trip them, such as a reboot ([kernel updates](kernel-updates.md)) or removing a scrape target. In Grafana, open Alerting, Silences, New silence, match on `alertname` or on the object's label (for example `node=pi`), and set an end time a little after the work should finish. Silences are stored on Grafana's volume, so they survive a Grafana restart or a node reboot. A silence that also matches the Watchdog (`severity=heartbeat`) stops its pings, and IRM pages 10 minutes later.
 
 ## Tests and drills
 
-- Monthly: press Test on the `telegram-pages` and `telegram-tickets` contact points in Grafana (Alerting, Contact points) and confirm a message arrives in each topic.
+- Monthly: press Test on the `telegram-pages` and `telegram-tickets` contact points in Grafana (Alerting, Contact points) and confirm a message arrives in each topic. Then log in to Grafana Cloud and confirm that the integration's Heartbeat Settings shows a ping from the last few minutes.
 - Quarterly, and before a new node or a public site goes live, run one drill per page and confirm the Telegram message arrives and its Runbook and Triage links open the right section and namespace:
   - P2 with DNS: scale Pi-hole to 0 replicas with the phone on the tailnet and its DNS override on. The page must arrive while the phone has no tailnet DNS.
   - P1: merge to `main` a change that makes one app's Kustomization fail to build (for example a missing file in its `kustomization.yaml`), then revert it. Outside quiet hours the page arrives about 15 minutes after Flux applies it.
   - P3 as a page: `kubectl -n observability scale deploy/kube-state-metrics --replicas=0`, wait for the page (about 5 minutes), then scale it back to 1. The HelmRelease does not correct the replica count, so it stays at 0 until you restore it.
   - P3 as a ticket, outside quiet hours: the same with `kubectl -n external-dns scale deploy/external-dns`; the alert arrives in the Tickets topic.
-  - `DatasourceError`: `kubectl -n observability scale sts/victoria-metrics-victoria-metrics-single-server --replicas=0`, wait for the page, then scale it back to 1. Alerts that hold their last state resume once VictoriaMetrics is back.
+  - `DatasourceError`: `kubectl -n observability scale sts/victoria-metrics-victoria-metrics-single-server --replicas=0`, wait for the page, then scale it back to 1. Alerts that hold their last state resume once VictoriaMetrics is back. The Watchdog's pings stop meanwhile, so IRM pages too if this takes longer than about 10 minutes.
   - P4, outside quiet hours: on a cluster with an agent node, stop `k3s-agent` on it.
+  - Watchdog: `kubectl -n observability scale deploy/grafana --replicas=0`, and merge nothing meanwhile, since a Helm upgrade can restore the replica. IRM's Telegram message and email arrive 10 to 13 minutes after the last ping. Scale it back to 1: the IRM alert resolves.
+  - `NotificationsFailing`, started at least an hour before quiet hours: merge a change that sets `TELEGRAM_TICKETS_TOPIC_ID` to a numeric ID that does not exist (a non-numeric one stops Grafana from starting). Once Grafana is Ready, trigger a ticket with the external-dns drill above. `NotificationsFailing` arrives in the Pages topic, and IRM pages 16 to 19 minutes after the first failed message. Scale external-dns back to 1 and revert the change: once Grafana is Ready, pings resume within about 10 minutes and the IRM alert resolves.
 
 ## P1: Flux Kustomization not Ready
 
@@ -115,7 +117,7 @@ Usual fix: the target's pod is crash looping or gone (fix the workload), or Allo
 
 From the phone: if no [P2](#p2-tailnet-route-down) fired, the routes still serve. The Triage link shows the node's conditions and when it stopped reporting Ready. Silence the node until you reach the laptop or the mini PC.
 
-A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting and sends nothing. Muted 22:00-08:00 like [P1](#p1-flux-kustomization-not-ready): [P2](#p2-tailnet-route-down) pages for any route the node served, so every route on a worker needs a blackbox probe target.
+A node has not reported Ready for 5 minutes: its kubelet stopped, it lost its network, or it is down. Pods on it stop serving and are rescheduled only if they can run elsewhere. Because the Pi is also the control plane, P4 can only report other nodes; a dead Pi stops all alerting, and Grafana Cloud IRM pages instead ([Watchdog](#watchdog)). Muted 22:00-08:00 like [P1](#p1-flux-kustomization-not-ready): [P2](#p2-tailnet-route-down) pages for any route the node served, so every route on a worker needs a blackbox probe target.
 
 First checks:
 
@@ -223,10 +225,29 @@ Usual fix: a revoked or narrowed Cloudflare API token (403 in the logs): replace
 
 ## Watchdog
 
-Always firing while node metrics flow from Alloy through VictoriaMetrics to Grafana's rule evaluation. It sends no notification: its route is muted at all times, and nothing outside the Pi reads its state. What needs a response is the opposite, the Watchdog not firing: telemetry is not reaching Grafana's rules and no other rule can fire, and no message says so. Check it after planned work on the Pi, and when the Pages topic is quieter than the cluster's state suggests:
+Grafana Cloud IRM sent **Homeserver alerting has gone silent**: no ping from the Pi's Watchdog for 10 minutes. Until pings resume, assume no other alert arrives. The pings stop when the Pi or Grafana is down, when node metrics no longer reach Grafana's rules, or while Telegram deliveries keep failing.
 
-1. Grafana loads. If it does not, the Pi or Grafana is down: `kubectl get nodes`, then `kubectl -n observability get deploy,sts,ds,pods` and `kubectl -n observability logs deploy/grafana --tail=100`. A provisioning file Grafana rejects stops it from starting, and its log names the file.
-2. In Alerting, Alert rules, the Watchdog is Firing and its last evaluation is under a minute old. If it is Normal, or not evaluated recently, see [Observability stack down](#observability-stack-down).
+From the phone, connected to Tailscale (reconnect it if you disconnected to open this page; the page stays readable while it is loaded):
+
+1. Grafana does not load: look at the Pi in the Tailscale app.
+   - Not connected: the Pi or its network is down. Wait a few minutes in case it is rebooting (a reboot that takes longer than 10 minutes also pages, and resolves by itself), then check its power and network. Until it is back, disconnect the phone from the tailnet to get [DNS](tailnet-dns.md#when-the-pi-is-down) back.
+   - Connected: Grafana or the cluster is down. Use the commands below on the laptop.
+2. Grafana loads: open Alerting, Alert rules, and look at the Watchdog.
+   - Normal, and [NotificationsFailing](#notificationsfailing) is Firing: Telegram refuses messages. Follow that section.
+   - Normal otherwise: telemetry is missing. Not evaluated in the last few minutes: Grafana's rule evaluation has stalled. For both, see [Observability stack down](#observability-stack-down).
+   - Firing: the pings do not arrive. The Alerting, Contact points page shows the last delivery error of `irm-heartbeat`. Check that no silence matches the Watchdog, that the Pi reaches the internet, and that the [heartbeat URL](grafana-cloud.md#reading-the-heartbeat-url) is right.
+
+On the laptop:
+
+```sh
+kubectl get nodes
+kubectl -n observability get deploy,sts,ds,pods
+kubectl -n observability logs deploy/grafana --tail=100
+```
+
+A provisioning file or a setting that Grafana rejects stops it from starting, and its log names the cause.
+
+When pings resume, IRM resolves its alert within a few minutes and its Telegram message changes to **Homeserver alerting is back**.
 
 ## DatasourceError
 
@@ -240,7 +261,7 @@ No rule asks for `DatasourceNoData`. Its route catches a rule added without a `n
 
 ## Observability stack down
 
-Alloy, VictoriaMetrics or Grafana is down or stalled: [P3](#p3-telemetry-missing) fires for every job, a [DatasourceError](#datasourceerror) arrives, or the [Watchdog](#watchdog) is not firing. Every other rule holds its last state until telemetry returns. Users are not affected unless a [P2](#p2-tailnet-route-down) fired too.
+Alloy, VictoriaMetrics or Grafana is down or stalled: [P3](#p3-telemetry-missing) fires for every job, a [DatasourceError](#datasourceerror) arrives, or Grafana Cloud IRM pages because the [Watchdog](#watchdog) went silent. Every other rule holds its last state until telemetry returns. Users are not affected unless a [P2](#p2-tailnet-route-down) fired too.
 
 First checks: the Triage dashboard on `observability`, while Grafana and VictoriaMetrics answer. On the laptop:
 
@@ -263,4 +284,6 @@ First checks: Grafana's Alerting, Contact points page shows the last delivery er
 kubectl -n observability logs deploy/grafana | grep -i "notify"
 ```
 
-Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the value in `secret-alerting.sops.env` with `sops` ([secrets runbook](secrets.md)); once Flux applies the change, the generated Secret's new name rolls Grafana. A malformed value, such as a non-numeric chat or topic ID, stops Grafana from starting, so check that Grafana is up and the [Watchdog](#watchdog) is firing afterwards. This alert goes to both topics, so a failure in one topic arrives in the other; a failure that affects every Telegram message, such as a revoked token, is only visible in Grafana.
+Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the value in `secret-alerting.sops.env` with `sops` ([secrets runbook](secrets.md)); once Flux applies the change, the generated Secret's new name rolls Grafana. A malformed value, such as a non-numeric chat or topic ID, stops Grafana from starting, so check afterwards that Grafana is up and, within about 10 minutes, that the [Watchdog](#watchdog) is firing again. This alert goes to both topics, so a failure in one topic arrives in the other.
+
+A delivery that keeps failing, even in one topic, also stops the [Watchdog](#watchdog)'s pings, so Grafana Cloud IRM pages 16 to 19 minutes after the first failure. Fix it promptly: until then, IRM sends no second page if the Pi goes down too. A revoked token shows only when Grafana has something to send; the monthly [test](#tests-and-drills) covers the quiet case.

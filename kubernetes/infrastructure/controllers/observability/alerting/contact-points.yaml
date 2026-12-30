@@ -34,3 +34,14 @@ contactPoints:
           parse_mode: HTML
           disable_web_page_preview: true
           disable_notifications: true
+  # The heartbeat URL of the Grafana Cloud IRM integration (grafana-cloud/).
+  # IRM counts every request as a ping, so a resolved message would report
+  # health just as telemetry stops.
+  - orgId: 1
+    name: irm-heartbeat
+    receivers:
+      - uid: irm-heartbeat
+        type: webhook
+        disableResolveMessage: true
+        settings:
+          url: $IRM_HEARTBEAT_URL

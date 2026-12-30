@@ -5,7 +5,7 @@
 
 ## Context
 
-Alerts are evaluated and sent from the Pi, so when the Pi or its alerting stops, nothing says so ([0013](0013-alerting.md)). Grafana Cloud IRM can notice the silence: a webhook integration has a heartbeat URL, and IRM pages when pings to it stop. That configuration lives outside the cluster, so Flux cannot apply it, and settings made by hand have no history or review. The repository and its Actions logs are public, while the heartbeat URL, the API token, the username and the stack address are private.
+Alerts are evaluated and sent from the Pi, so when the Pi or its alerting stops, nothing on the Pi can say so ([0013](0013-alerting.md)). Grafana Cloud IRM can notice the silence: a webhook integration has a heartbeat URL, and IRM pages when pings to it stop. That configuration lives outside the cluster, so Flux cannot apply it, and settings made by hand have no history or review. The repository and its Actions logs are public, while the heartbeat URL, the API token, the username and the stack address are private.
 
 ## Decision
 
