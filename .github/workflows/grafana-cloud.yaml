@@ -22,7 +22,7 @@ permissions: {}
 
 # A cancelled apply would leave the state locked.
 concurrency:
-  group: grafana-cloud-${{ github.event_name }}
+  group: grafana-cloud-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

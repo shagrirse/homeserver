@@ -14,7 +14,7 @@ Why the cluster has its own key: [ADR 0004](../adr/0004-cluster-age-key.md).
 
 - Lives at `~/.config/sops/age/keys.txt` (mode 600) and is never committed.
 - Back it up in at least two places outside this repo, for example a password manager entry and an offline copy. It decrypts everything, including the cluster key, so losing it means re-creating every secret.
-- Rotation: generate a new key, replace it in `.sops.yaml`, then run `sops updatekeys <file>` and `sops rotate -i <file>` on every `*.sops.yaml` and `*.sops.env`. `updatekeys` alone keeps each file's data key, which the old key can still read from git history.
+- Rotation: generate a new key, add it to `keys.txt` beside the old one, replace the old public key in `.sops.yaml`, then run `sops updatekeys <file>` and `sops rotate -i <file>` on every `*.sops.yaml` and `*.sops.env`. `updatekeys` alone keeps each file's data key, which the old key can still read from git history. Remove the old key from `keys.txt` afterwards.
 
 ## Cluster key
 

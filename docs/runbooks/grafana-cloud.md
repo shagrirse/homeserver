@@ -53,7 +53,7 @@ just grafana-cloud plan
 Change a value with `sops grafana-cloud/secrets.sops.env`, check it with `just grafana-cloud plan`, and merge the file. Revoke the old credential after the `apply` run succeeds.
 
 - **R2 token or IRM API token**: create the new one first, next to the old one.
-- **CI key**: repeat steps 4 and 5 of the setup, run `sops updatekeys grafana-cloud/secrets.sops.env` and `sops rotate -i grafana-cloud/secrets.sops.env`, and merge. If the old key leaked, change every value in the file as well, after the `sops rotate`. The old key still decrypts the versions in git history, and `updatekeys` alone keeps the data key it can read there, which would open the new values too.
+- **CI key**: repeat steps 4 and 5 of the setup, run `sops updatekeys grafana-cloud/secrets.sops.env` and `sops rotate -i grafana-cloud/secrets.sops.env`, and merge. If the old key leaked, revoke the R2 token and the IRM API token at once. After the `sops rotate`, change every value in the file and replace the heartbeat URL, which those credentials could read. The old key still decrypts the versions in git history, and `updatekeys` alone keeps the data key it can read there, which would open the new values too.
 - **State passphrase**: the new one cannot read the existing state. Delete `opentofu/grafana-cloud.tfstate` from the bucket, change the value, and [rebuild the state](#rebuilding-lost-state) before merging.
 - **Heartbeat URL**: whoever has it can keep the heartbeat alive while the Pi is down. Replace the integration to get a new one, then update everything that pings it. The new heartbeat starts with its first ping, and its interval needs the check in step 7 of the setup. Run `just grafana-cloud plan` first to prepare the working directory:
 
@@ -68,14 +68,12 @@ Copy it from the integration's **Heartbeat Settings** in IRM. It is also the `he
 
 ## Clearing a stale lock
 
-A run that was killed during an apply leaves the state locked, and later applies fail with `Error acquiring the state lock`. Plans do not take the lock. Check that no apply is running, then use the `ID` from the error:
+A run that was killed during an apply leaves the state locked, and later applies fail with `Error acquiring the state lock`. Plans do not take the lock. Check that no apply is running, prepare the working directory with a plan, then use the `ID` from the error:
 
 ```sh
 just grafana-cloud plan
 sops exec-env grafana-cloud/secrets.sops.env 'tofu -chdir=grafana-cloud force-unlock <id>'
 ```
-
-The plan prepares the working directory, so the second command can reach the state.
 
 ## Rebuilding lost state
 

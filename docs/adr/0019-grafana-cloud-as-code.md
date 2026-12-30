@@ -26,7 +26,7 @@ Alerts are evaluated and sent from the Pi, so when the Pi or its alerting stops,
 ## Consequences
 
 - IRM changes are reviewed as pull requests, and the plan shows what they do.
-- A leaked CI key means rotating the file's data key and every value in it, because old versions stay in the public history.
+- A leaked CI key means rotating the file's data key, every value in it and the heartbeat URL, because old versions stay in the public history.
 - The R2 token can write to the whole state bucket, so backups ([0014](0014-backups.md)) need a bucket and token of their own.
 - The Telegram account link and the heartbeat interval have no provider setting and stay in the IRM console. The [runbook](../runbooks/grafana-cloud.md) covers both.
 - The provider ignores notification rules it did not create, so rules added in the console go unnoticed.

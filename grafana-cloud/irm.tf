@@ -35,7 +35,7 @@ resource "grafana_oncall_user_notification_rule" "email" {
   position = 1
   type     = "notify_by_email"
 
-  # Positions are assigned in creation order.
+  # Creates the rules one at a time, so they cannot race for a position.
   depends_on = [grafana_oncall_user_notification_rule.telegram]
 }
 
