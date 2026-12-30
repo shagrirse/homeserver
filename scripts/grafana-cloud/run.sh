@@ -31,7 +31,7 @@ run() {
   tofu "$@" 2>&1 | jq -rR 'fromjson? | objects |
     if .type == "planned_change" then "\(.change.action) \(.change.resource.addr)"
     elif .type == "change_summary" then ."@message"
-    elif ."@level" == "error" then "error: \(.diagnostic.summary // ."@message")\n\(.diagnostic.detail // "")"
+    elif ."@level" == "error" then "error: \(.diagnostic.summary // ."@message")\n\(.diagnostic.detail // "" | gsub("Who:[^\n]*"; "Who: hidden"))"
     else empty end' || { echo "tofu $1 failed" >&2; return 1; }
 }
 

@@ -39,7 +39,7 @@ echo "$FAKE_LINK $GRAFANA_ONCALL_ACCESS_TOKEN" >&2
 echo 42
 jq -nc --arg v "$FAKE_LINK $GRAFANA_ONCALL_ACCESS_TOKEN" '{"@level": "info", "@message": $v, type: "outputs", outputs: {heartbeat_url: {value: $v}}}'
 if [[ "${FAKE_FAIL:-}" == "$1" ]]; then
-  echo '{"@level":"error","@message":"Error: summary text","type":"diagnostic","diagnostic":{"severity":"error","summary":"summary text","detail":"detail text"}}'
+  echo '{"@level":"error","@message":"Error: summary text","type":"diagnostic","diagnostic":{"severity":"error","summary":"summary text","detail":"detail text\nID: lock-id\nWho: someone@workstation\nVersion: 1"}}'
   exit 1
 fi
 [[ "$1" != init ]] || exit 0
@@ -104,6 +104,11 @@ stops
 prints 'state reason'
 not_called '^plan'
 no_canary
+
+start lock_owner_hidden apply FAKE_FAIL=apply
+stops
+prints 'ID: lock-id'
+! grep -q workstation <<<"$out" || fail "output names the machine that holds the lock"
 
 start no_state plan FAKE_NO_STATE=1
 succeeds
