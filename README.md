@@ -26,6 +26,7 @@ A two-node k3s cluster at home, a Raspberry Pi 5 and a worker VM on a mini PC, r
 | [`kubernetes/apps/`](kubernetes/apps/) | One directory per app, each with its own README |
 | [`templates/app/`](templates/app/) | Skeleton for a new app |
 | [`tailscale/`](tailscale/) | Tailnet policy, applied by [`.github/workflows/tailscale-policy.yaml`](.github/workflows/tailscale-policy.yaml) |
+| [`grafana-cloud/`](grafana-cloud/) | OpenTofu for Grafana Cloud IRM, applied by [`.github/workflows/grafana-cloud.yaml`](.github/workflows/grafana-cloud.yaml) |
 | [`docs/adr/`](docs/adr/README.md) | Architecture decision records |
 | [`docs/runbooks/`](docs/runbooks/) | Operational procedures |
 | [`AGENTS.md`](AGENTS.md), [`.claude/`](.claude/) | Context and permissions for coding agents |
@@ -40,6 +41,7 @@ flowchart LR
   checks -->|pass| main[Squash merge<br/>to main]
   main --> flux[Flux reconciles<br/>the cluster]
   main -.->|tailscale/ changed| policy[Workflow applies<br/>the tailnet policy]
+  main -.->|grafana-cloud/ changed| irm[Workflow applies<br/>the IRM configuration]
 ```
 
 [`AGENTS.md`](AGENTS.md) gives coding agents the repo's conventions, and [`.claude/settings.json`](.claude/settings.json) denies them cluster writes, SOPS decryption, Secret reads and the age key, so the cluster changes only through merged pull requests.

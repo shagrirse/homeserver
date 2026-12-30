@@ -1,8 +1,17 @@
 collections:
-  # Pinned so a rebuild months from now installs the same modules.
-  - name: ansible.posix
-    version: 2.2.2
-  - name: community.general
-    version: 14.0.1
-  - name: community.sops
-    version: 2.5.1
+  # Installed from GitHub, so neither CI nor provisioning needs Ansible Galaxy.
+  # Pinned by commit, so a rebuild months from now installs the same modules.
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c  # 2.2.2
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: bfe334c57c3962b6660bfdad1b589cc04223e58a  # 14.0.1
+  - name: https://github.com/ansible-collections/community.sops.git
+    type: git
+    version: 8762b3e3622adbcebd6dee8c6e20da15c93a27e7  # 2.5.1
+  # Dependency of community.general and community.sops, which would otherwise
+  # come from Galaxy.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f  # 1.1.5

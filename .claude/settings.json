@@ -32,6 +32,7 @@
       "Bash(flux delete:*)",
       "Bash(just provision)",
       "Bash(just provision :*)",
+      "Bash(just grafana-cloud:*)",
       "Bash(sops -d:*)",
       "Bash(sops --decrypt:*)",
       "Bash(sops decrypt:*)",

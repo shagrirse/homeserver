@@ -22,3 +22,4 @@ One short record per architectural decision, numbered in order. Copy [template.m
 | [0016](0016-pihole-tailnet-dns.md) | Pi-hole as the tailnet nameserver | Accepted |
 | [0017](0017-worker-vm.md) | Worker node in a KVM VM on the mini PC | Accepted |
 | [0018](0018-manifest-validation.md) | Manifest validation: flate renders, kubeconform validates | Accepted |
+| [0019](0019-grafana-cloud-as-code.md) | Grafana Cloud configuration managed from git | Accepted |

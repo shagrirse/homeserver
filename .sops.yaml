@@ -16,3 +16,8 @@ creation_rules:
     age: >-
       age1mnwnc5y06lkj4amzrl2sudc5lh2qeslv5554hets9lhyh320w5usgfkskc,
       age1drlfd6xa7lhmjg5r7cmwgsh4xghjt54z5e79mufy593mjntr35sq0fxz32
+  # Grafana Cloud credentials: personal key plus the key only CI uses.
+  - path_regex: ^grafana-cloud/.*\.sops\.env$
+    age: >-
+      age1mnwnc5y06lkj4amzrl2sudc5lh2qeslv5554hets9lhyh320w5usgfkskc,
+      age1d9l9tc3d3mldhup0fzfnu6ujche4evfnqad8zyxuz0p6q8t634xs72aqfv
