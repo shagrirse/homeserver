@@ -55,7 +55,7 @@ Change a value with `sops grafana-cloud/secrets.sops.env`, check it with `just g
 - **R2 token or IRM API token**: create the new one first, next to the old one.
 - **CI key**: repeat steps 4 and 5 of the setup, run `sops updatekeys grafana-cloud/secrets.sops.env` and `sops rotate -i grafana-cloud/secrets.sops.env`, and merge. If the old key leaked, revoke the R2 token and the IRM API token at once. After the `sops rotate`, change every value in the file and replace the heartbeat URL, which those credentials could read. The old key still decrypts the versions in git history, and `updatekeys` alone keeps the data key it can read there, which would open the new values too.
 - **State passphrase**: the new one cannot read the existing state. Delete `opentofu/grafana-cloud.tfstate` from the bucket, change the value, and [rebuild the state](#rebuilding-lost-state) before merging.
-- **Heartbeat URL**: whoever has it can keep the heartbeat alive while the Pi is down. Replace the integration to get a new one, then update everything that pings it. The new heartbeat starts with its first ping, and its interval needs the check in step 7 of the setup. Run `just grafana-cloud plan` first to prepare the working directory:
+- **Heartbeat URL**: whoever has it can keep the heartbeat alive while the Pi is down. Replace the integration to get a new one, then set it as `IRM_HEARTBEAT_URL` in `kubernetes/infrastructure/controllers/observability/secret-alerting.sops.env`, and after the merge confirm that Heartbeat Settings shows a recent ping. Nothing else reports a wrong URL. The new heartbeat starts with its first ping, and its interval needs the check in step 7 of the setup. Run `just grafana-cloud plan` first to prepare the working directory:
 
   ```sh
   sops exec-env grafana-cloud/secrets.sops.env \
@@ -64,7 +64,7 @@ Change a value with `sops grafana-cloud/secrets.sops.env`, check it with `just g
 
 ## Reading the heartbeat URL
 
-Copy it from the integration's **Heartbeat Settings** in IRM. It is also the `heartbeat_url` output.
+Copy it from the integration's **Heartbeat Settings** in IRM. It is also the `heartbeat_url` output. It ends in `/heartbeat/`: the integration's main URL, without that part, opens an alert on every request instead of recording a ping.
 
 ## Clearing a stale lock
 

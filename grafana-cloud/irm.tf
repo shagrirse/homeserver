@@ -3,7 +3,7 @@
 # See docs/runbooks/grafana-cloud.md.
 locals {
   title         = "{% if payload.state == 'ok' %}Homeserver alerting is back{% else %}Homeserver alerting has gone silent{% endif %}"
-  silent_text   = "No ping from the Pi's Watchdog for 10 minutes. The Pi, Grafana, telemetry or Telegram delivery is down, so other alerts may not arrive.\nhttps://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#observability-stack-down"
+  silent_text   = "No ping from the Pi's Watchdog for 10 minutes. The Pi, Grafana, telemetry or Telegram delivery is down, so other alerts may not arrive.\nhttps://github.com/shagrirse/homeserver/blob/main/docs/runbooks/alerts.md#watchdog"
   restored_text = "Pings from the Pi have resumed."
   message       = "{% if payload.state == 'ok' %}${local.restored_text}{% else %}${local.silent_text}{% endif %}"
 }
