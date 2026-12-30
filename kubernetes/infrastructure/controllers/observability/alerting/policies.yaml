@@ -14,12 +14,6 @@ muteTimes:
           - start_time: "00:00"
             end_time: "08:00"
         location: Asia/Singapore
-  - orgId: 1
-    name: always
-    time_intervals:
-      - times:
-          - start_time: "00:00"
-            end_time: "24:00"
 policies:
   # The root policy pages, so an alert no route expects is never dropped.
   # Pages are grouped by alert name: one Gateway or node outage arrives as one
@@ -32,14 +26,15 @@ policies:
     group_interval: 5m
     repeat_interval: 4h
     routes:
-      # The watchdog fires continuously and sends nothing: its state, in
-      # Grafana and in GRAFANA_ALERTS, shows that telemetry reaches rule
-      # evaluation.
-      - receiver: telegram-pages
+      # The watchdog fires continuously. Each notification is a ping, sent
+      # every 2 to 3 minutes, and Grafana Cloud IRM pages after 10 minutes
+      # without one.
+      - receiver: irm-heartbeat
         object_matchers:
           - ["severity", "=", "heartbeat"]
-        mute_time_intervals:
-          - always
+        group_wait: 0s
+        group_interval: 1m
+        repeat_interval: 2m
       # Rules whose query fails or returns nothing, where the rule asks for
       # Grafana's DatasourceError or DatasourceNoData alert.
       - receiver: telegram-pages
@@ -111,3 +106,8 @@ policies:
       - receiver: telegram-pages
         object_matchers:
           - ["severity", "=", "page"]
+# Grafana keeps a provisioned mute timing in its database until a file deletes
+# it by name.
+deleteMuteTimes:
+  - orgId: 1
+    name: always

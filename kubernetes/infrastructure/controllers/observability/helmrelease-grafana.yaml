@@ -105,7 +105,7 @@ spec:
     # Alerting resources (contact points, policies, templates, rules) are
     # provisioned from the files in alerting/, through the generated
     # grafana-alerting ConfigMap. Contact point settings read the Telegram
-    # bot token, chat and topic IDs from the environment.
+    # bot token, chat and topic IDs and the heartbeat URL from the environment.
     extraConfigmapMounts:
       - name: alerting
         mountPath: /etc/grafana/provisioning/alerting

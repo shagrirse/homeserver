@@ -41,10 +41,10 @@ configMapGenerator:
       - alerting/rules-slo.yaml
       - alerting/rules-pipeline.yaml
 secretGenerator:
-  # Telegram settings for the alerting contact points, as environment
-  # variables. Grafana reads them only at start; the content hash in the
-  # name, written into the HelmRelease by kustomizeconfig.yaml, rolls
-  # Grafana when a value changes. Flux decrypts the file before the build.
+  # Telegram settings and the heartbeat URL for the alerting contact points,
+  # as environment variables. Grafana reads them only at start; the content
+  # hash in the name, written into the HelmRelease by kustomizeconfig.yaml,
+  # rolls Grafana when a value changes. Flux decrypts the file before the build.
   - name: grafana-alerting
     envs:
       - secret-alerting.sops.env
