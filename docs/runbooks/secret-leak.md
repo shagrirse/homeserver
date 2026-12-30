@@ -11,9 +11,10 @@ Rotate first, before cleaning anything up.
 | Cloudflare API token or tunnel credentials | Revoke in the Cloudflare dashboard, create a new one, update its `*.sops.yaml` secret |
 | Flux deploy key | [Deploy key](secrets.md#deploy-key) procedure |
 | Tailscale auth key, OAuth client or API credentials | Revoke in the Tailscale admin console, create new ones, update the repo secrets and any `*.sops.yaml` that holds them |
-| Cluster age key | [Cluster key](secrets.md#cluster-key) procedure; `sops updatekeys` on every `kubernetes/**/*.sops.yaml` and `kubernetes/**/*.sops.env` re-encrypts to the new recipient set |
-| Personal age key | [Personal key](secrets.md#personal-key) procedure; `sops updatekeys` on every `*.sops.yaml` and `*.sops.env`, then rotate every secret the old key could read, since old ciphertext stays in history |
+| Cluster age key | [Cluster key](secrets.md#cluster-key) procedure; `sops updatekeys` and `sops rotate -i` on every `kubernetes/**/*.sops.yaml` and `kubernetes/**/*.sops.env`, then rotate every secret in them, since old ciphertext stays in history |
+| Personal age key | [Personal key](secrets.md#personal-key) procedure; `sops updatekeys` and `sops rotate -i` on every `*.sops.yaml` and `*.sops.env`, then rotate every secret the old key could read, since old ciphertext stays in history |
 | k3s agent bootstrap token | `sudo k3s token delete <id>` on the server, put a new token in `provision/secrets.sops.yaml`, then provision the server and every agent |
+| Grafana Cloud CI age key | [Rotating values](grafana-cloud.md#rotating-values) procedure for a leaked CI key |
 | Any other credential | Revoke at the provider and issue a new one |
 
 A redaction value cannot be rotated. Assess the exposure instead: where it appeared (file contents, commit messages, paths, branch names, pull request titles, descriptions and comments, issue text), for how long, and whether the repository was already public. Then continue with the cleanup.

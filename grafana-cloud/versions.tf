@@ -1,6 +1,11 @@
-terraform {
-  required_version = "1.13.14"
+# OpenTofu ignores required_version in a .tf file.
+language {
+  compatible_with {
+    opentofu = "1.13.14"
+  }
+}
 
+terraform {
   required_providers {
     grafana = {
       source  = "grafana/grafana"

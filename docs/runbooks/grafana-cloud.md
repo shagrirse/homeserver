@@ -53,9 +53,9 @@ just grafana-cloud plan
 Change a value with `sops grafana-cloud/secrets.sops.env`, check it with `just grafana-cloud plan`, and merge the file. Revoke the old credential after the `apply` run succeeds.
 
 - **R2 token or IRM API token**: create the new one first, next to the old one.
-- **CI key**: repeat steps 4 and 5 of the setup, run `sops updatekeys grafana-cloud/secrets.sops.env`, and merge. If the old key leaked, rotate every value in the file as well, because the old key still decrypts the versions in git history.
+- **CI key**: repeat steps 4 and 5 of the setup, run `sops updatekeys grafana-cloud/secrets.sops.env` and `sops rotate -i grafana-cloud/secrets.sops.env`, and merge. If the old key leaked, change every value in the file as well, after the `sops rotate`. The old key still decrypts the versions in git history, and `updatekeys` alone keeps the data key it can read there, which would open the new values too.
 - **State passphrase**: the new one cannot read the existing state. Delete `opentofu/grafana-cloud.tfstate` from the bucket, change the value, and [rebuild the state](#rebuilding-lost-state) before merging.
-- **Heartbeat URL**: whoever has it can keep the heartbeat alive while the Pi is down. Replace the integration to get a new one, then update everything that pings it:
+- **Heartbeat URL**: whoever has it can keep the heartbeat alive while the Pi is down. Replace the integration to get a new one, then update everything that pings it. The new heartbeat starts with its first ping, and its interval needs the check in step 7 of the setup. Run `just grafana-cloud plan` first to prepare the working directory:
 
   ```sh
   sops exec-env grafana-cloud/secrets.sops.env \
@@ -89,7 +89,7 @@ Without its state, OpenTofu plans to create everything again. Import the existin
      for kind in integrations escalation_chains escalation_policies personal_notification_rules; do
        echo "$kind"
        curl -fsS -H "Authorization: $GRAFANA_ONCALL_ACCESS_TOKEN" "${GRAFANA_ONCALL_URL%/}/api/v1/$kind/" \
-         | jq -c ".results[] | {id, name, type, position}"
+         | jq -c ".results[] | {id, name, type, position, important, user_id}"
      done'
    ```
 
@@ -100,8 +100,8 @@ Without its state, OpenTofu plans to create everything again. Import the existin
    | `integrations` | `grafana_oncall_integration.heartbeat` |
    | `escalation_chains` | `grafana_oncall_escalation_chain.operator` |
    | `escalation_policies` | `grafana_oncall_escalation.notify_operator` |
-   | `personal_notification_rules`, position 0 | `grafana_oncall_user_notification_rule.telegram` |
-   | `personal_notification_rules`, position 1 | `grafana_oncall_user_notification_rule.email` |
+   | `personal_notification_rules`, the operator's with `important: false`, position 0 | `grafana_oncall_user_notification_rule.telegram` |
+   | `personal_notification_rules`, the operator's with `important: false`, position 1 | `grafana_oncall_user_notification_rule.email` |
 
    ```sh
    sops exec-env grafana-cloud/secrets.sops.env 'tofu -chdir=grafana-cloud import <address> <id>'
