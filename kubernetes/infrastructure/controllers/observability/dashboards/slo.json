@@ -676,7 +676,7 @@
           }
         ]
       },
-      "description": "When each rule had firing instances, from the alert state history Grafana writes to VictoriaMetrics. Watchdog fires all the time while telemetry reaches rule evaluation and Telegram accepts messages: a gap in its bar means telemetry was not reaching the rules, or Telegram delivery kept failing.",
+      "description": "When each rule had firing instances, from the alert state history Grafana writes to VictoriaMetrics. Watchdog fires all the time while telemetry reaches rule evaluation and Telegram accepts messages: a gap in its bar means Grafana was down, telemetry was not reaching the rules, or Telegram delivery kept failing.",
       "options": {
         "showValue": "never",
         "mergeValues": true,

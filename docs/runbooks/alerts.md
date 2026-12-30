@@ -1,6 +1,6 @@
 # Respond to alerts
 
-Every alert rule in [`alerting/`](../../kubernetes/infrastructure/controllers/observability/alerting/) has a section here: what to do from a phone, what it means, what to check first, and the usual fix. Each message links to its section (`runbook_url`), which is on GitHub, so this page still opens when the tailnet or the cluster is down. [ADR 0013](../adr/0013-alerting.md) records the design.
+Every alert rule in [`alerting/`](../../kubernetes/infrastructure/controllers/observability/alerting/) has a section here: what to do from a phone, what it means, what to check first, and the usual fix. Each message links to its section (`runbook_url`), which is on GitHub, so this page still opens when the cluster is down; a phone on the tailnet must disconnect first, because [its DNS runs on the Pi](tailnet-dns.md#when-the-pi-is-down). [ADR 0013](../adr/0013-alerting.md) records the design.
 
 The commands need the cluster's kubeconfig, which `just kubeconfig` writes ([provision a node](provision-node.md)). Point `KUBECONFIG` at it, or pass `--kubeconfig`, before running any of them: a bare `kubectl` uses your default context, which may be another cluster.
 
@@ -58,10 +58,10 @@ A message's **Silence** link opens Grafana's new-silence form with the matchers 
   - P1: merge to `main` a change that makes one app's Kustomization fail to build (for example a missing file in its `kustomization.yaml`), then revert it. Outside quiet hours the page arrives about 15 minutes after Flux applies it.
   - P3 as a page: `kubectl -n observability scale deploy/kube-state-metrics --replicas=0`, wait for the page (about 5 minutes), then scale it back to 1. The HelmRelease does not correct the replica count, so it stays at 0 until you restore it.
   - P3 as a ticket, outside quiet hours: the same with `kubectl -n external-dns scale deploy/external-dns`; the alert arrives in the Tickets topic.
-  - `DatasourceError`: `kubectl -n observability scale sts/victoria-metrics-victoria-metrics-single-server --replicas=0`, wait for the page, then scale it back to 1. Alerts that hold their last state resume once VictoriaMetrics is back.
+  - `DatasourceError`: `kubectl -n observability scale sts/victoria-metrics-victoria-metrics-single-server --replicas=0`, wait for the page, then scale it back to 1. Alerts that hold their last state resume once VictoriaMetrics is back. The Watchdog's pings stop meanwhile, so IRM pages too if this takes longer than about 10 minutes.
   - P4, outside quiet hours: on a cluster with an agent node, stop `k3s-agent` on it.
   - Watchdog: `kubectl -n observability scale deploy/grafana --replicas=0`, and merge nothing meanwhile, since a Helm upgrade can restore the replica. IRM's Telegram message and email arrive 10 to 13 minutes after the last ping. Scale it back to 1: the IRM alert resolves.
-  - `NotificationsFailing`, outside quiet hours: merge a change that sets `TELEGRAM_TICKETS_TOPIC_ID` to a numeric ID that does not exist (a non-numeric one stops Grafana from starting). Once Grafana is Ready, trigger a ticket with the external-dns drill above. `NotificationsFailing` arrives in the Pages topic, and IRM pages 16 to 19 minutes after the first failed message. Scale external-dns back to 1 and revert the change: the IRM alert resolves.
+  - `NotificationsFailing`, started at least an hour before quiet hours: merge a change that sets `TELEGRAM_TICKETS_TOPIC_ID` to a numeric ID that does not exist (a non-numeric one stops Grafana from starting). Once Grafana is Ready, trigger a ticket with the external-dns drill above. `NotificationsFailing` arrives in the Pages topic, and IRM pages 16 to 19 minutes after the first failed message. Scale external-dns back to 1 and revert the change: once Grafana is Ready, pings resume within about 10 minutes and the IRM alert resolves.
 
 ## P1: Flux Kustomization not Ready
 
@@ -229,10 +229,12 @@ Grafana Cloud IRM sent **Homeserver alerting has gone silent**: no ping from the
 
 From the phone, on the tailnet:
 
-1. Grafana does not load: the Pi or Grafana is down, or the phone cannot reach the tailnet. A reboot that takes longer than 10 minutes also pages, and resolves by itself.
+1. Grafana does not load: look at the Pi in the Tailscale app.
+   - Not connected: the Pi or its network is down. Wait a few minutes in case it is rebooting (a reboot that takes longer than 10 minutes also pages, and resolves by itself), then check its power and network. Until it is back, disconnect the phone from the tailnet to get [DNS](tailnet-dns.md#when-the-pi-is-down) back.
+   - Connected: Grafana or the cluster is down. Use the commands below on the laptop.
 2. Grafana loads: open Alerting, Alert rules, and look at the Watchdog.
    - Normal, and [NotificationsFailing](#notificationsfailing) is Firing: Telegram refuses messages. Follow that section.
-   - Normal otherwise, or not evaluated in the last minute: telemetry is missing. See [Observability stack down](#observability-stack-down).
+   - Normal otherwise: telemetry is missing. Not evaluated in the last few minutes: Grafana's rule evaluation has stalled. For both, see [Observability stack down](#observability-stack-down).
    - Firing: the pings do not arrive. The Alerting, Contact points page shows the last delivery error of `irm-heartbeat`. Check that no silence matches the Watchdog, that the Pi reaches the internet, and that the [heartbeat URL](grafana-cloud.md#reading-the-heartbeat-url) is right.
 
 On the laptop:
