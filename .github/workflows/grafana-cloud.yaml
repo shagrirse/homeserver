@@ -1,0 +1,73 @@
+# Plans grafana-cloud/ on pull requests and applies it on main. The values come
+# from grafana-cloud/secrets.sops.env, which the SOPS_AGE_KEY Actions secret
+# decrypts, and run.sh keeps them out of this public log. See
+# docs/runbooks/grafana-cloud.md.
+name: Grafana Cloud
+
+"on":
+  push:
+    branches: [main]
+    paths:
+      - grafana-cloud/**
+      - scripts/grafana-cloud/**
+      - .github/workflows/grafana-cloud.yaml
+  pull_request:
+    branches: [main]
+    paths:
+      - grafana-cloud/**
+      - scripts/grafana-cloud/**
+      - .github/workflows/grafana-cloud.yaml
+
+permissions: {}
+
+# A cancelled apply would leave the state locked.
+concurrency:
+  group: grafana-cloud-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  irm:
+    # Forks have no access to the secret, and a bot's provider update must not
+    # run with credentials before someone has reviewed it.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The wrapper would echo the raw output that run.sh hides.
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4  # v2.0.2
+        with:
+          tofu_version: 1.13.14
+          tofu_wrapper: false
+
+      - name: Install SOPS
+        env:
+          SOPS_VERSION: 3.13.3
+          SOPS_SHA256: e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          curl -fsSLo "$bin/sops" "https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}/sops-v${SOPS_VERSION}.linux.amd64"
+          printf '%s  %s\n' "$SOPS_SHA256" "$bin/sops" | sha256sum --check --strict
+          chmod +x "$bin/sops"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Test that private values stay out of the log
+        run: scripts/grafana-cloud/test.sh
+
+      - name: Check the formatting
+        run: tofu -chdir=grafana-cloud fmt -check
+
+      - name: Plan or apply
+        env:
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+          ACTION: ${{ github.event_name == 'push' && 'apply' || 'plan' }}
+        run: sops exec-env grafana-cloud/secrets.sops.env "scripts/grafana-cloud/run.sh $ACTION"
