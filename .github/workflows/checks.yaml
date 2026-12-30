@@ -5,17 +5,25 @@
 # schema-validates the Kubernetes manifests (scripts/manifests/validate.sh). The
 # redaction rules come from the GITLEAKS_CONFIG_TOML Actions secret, and the
 # scripts fail when they are missing. See docs/runbooks/secrets.md.
+#
+# Runs on main skip the pull request scans. They save the pre-commit cache that
+# pull requests restore, because a cache saved by a pull request is visible only
+# to that one. The schedule keeps it from expiring after 7 days without use.
 name: Checks
 
 "on":
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 */3 * *"
 
 permissions: {}
 
 concurrency:
-  group: checks-${{ github.event.pull_request.number }}
+  group: checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,16 +54,11 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
-      # Keeps a Galaxy outage from failing every pull request once the cache is warm.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: provision/.ansible/collections
-          key: ansible-collections-${{ runner.os }}-${{ hashFiles('provision/requirements.yml') }}
-
       - name: Test the secret checks
         run: pre-commit run --hook-stage manual secrets-selftest
 
       - name: Scan the commits of the pull request
+        if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -69,6 +72,7 @@ jobs:
       # the head are what a squash merge lands, merge commits and conflict
       # resolutions included; removed and unchanged lines are not scanned.
       - name: Scan the pull request text and squashed diff
+        if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
