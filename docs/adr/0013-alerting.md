@@ -44,8 +44,8 @@ There is one responder and no escalation path. Every rule other than the public 
 - Pages are rare and each one names a user-facing failure or missing telemetry.
 - Planned reboots page unless silenced first; [kernel updates](../runbooks/kernel-updates.md) starts with a silence, and silences survive the reboot on Grafana's volume.
 - The tailnet probes call Services inside the cluster, so the ServiceLB hop to the tailnet address is not covered ([0016](0016-pihole-tailnet-dns.md)).
-- P4 reports only nodes other than the Pi. A dead Pi, a Grafana that does not start or a stalled rule evaluation pages through IRM 10 to 13 minutes after the last ping. A reboot that takes that long pages too.
+- P4 reports only nodes other than the Pi; a dead Pi pages through IRM instead. A reboot that takes longer than 10 minutes pages too.
 - The SLIs are recorded on the Pi, so time when the Pi, Grafana or VictoriaMetrics is down has no samples and does not count against SLO 3 or SLO 4.
 - External-dns records that another owner holds are skipped silently on every sync, so T8 does not catch ownership conflicts. Synthetic Monitoring covers public hostnames end to end.
-- NotificationsFailing is itself delivered through Telegram, so a failure in one topic is reported in the other, and any delivery that keeps failing also pages through IRM 16 to 19 minutes after the first failure. The failure count has no topic label, so one broken topic does this as well, and a Pi that dies meanwhile sends no second page. A broken token goes unnoticed while Grafana has nothing to send, which the monthly Test covers.
+- NotificationsFailing is itself delivered through Telegram, so a failure in one topic is reported in the other. The failure count has no topic label, so one broken topic also stops the Watchdog and pages through IRM, and a Pi that dies meanwhile sends no second page. A broken token goes unnoticed while Grafana has nothing to send, which the monthly Test covers.
 - Alert rules change through PRs, so alert changes are reviewed like code.

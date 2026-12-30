@@ -45,4 +45,3 @@ contactPoints:
         disableResolveMessage: true
         settings:
           url: $IRM_HEARTBEAT_URL
-          httpMethod: POST

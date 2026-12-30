@@ -225,9 +225,9 @@ Usual fix: a revoked or narrowed Cloudflare API token (403 in the logs): replace
 
 ## Watchdog
 
-Grafana Cloud IRM sent **Homeserver alerting has gone silent**: no ping from the Pi's Watchdog for 10 minutes. Until pings resume, assume no other alert arrives. The Watchdog rule fires all the time and pings IRM every 2 to 3 minutes. It stops when the Pi or Grafana is down, when node metrics no longer reach Grafana's rules, or while Telegram deliveries keep failing.
+Grafana Cloud IRM sent **Homeserver alerting has gone silent**: no ping from the Pi's Watchdog for 10 minutes. Until pings resume, assume no other alert arrives. The pings stop when the Pi or Grafana is down, when node metrics no longer reach Grafana's rules, or while Telegram deliveries keep failing.
 
-From the phone, on the tailnet:
+From the phone, connected to Tailscale (reconnect it if you disconnected to open this page; the page stays readable while it is loaded):
 
 1. Grafana does not load: look at the Pi in the Tailscale app.
    - Not connected: the Pi or its network is down. Wait a few minutes in case it is rebooting (a reboot that takes longer than 10 minutes also pages, and resolves by itself), then check its power and network. Until it is back, disconnect the phone from the tailnet to get [DNS](tailnet-dns.md#when-the-pi-is-down) back.
@@ -284,6 +284,6 @@ First checks: Grafana's Alerting, Contact points page shows the last delivery er
 kubectl -n observability logs deploy/grafana | grep -i "notify"
 ```
 
-Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the value in `secret-alerting.sops.env` with `sops` ([secrets runbook](secrets.md)); once Flux applies the change, the generated Secret's new name rolls Grafana. A malformed value, such as a non-numeric chat or topic ID, stops Grafana from starting, so check that Grafana is up and the [Watchdog](#watchdog) is firing afterwards. This alert goes to both topics, so a failure in one topic arrives in the other.
+Usual fix: a revoked bot token (401), a chat ID that changed when the group was upgraded (400 "chat not found"), or a deleted topic (400 "message thread not found"). Update the value in `secret-alerting.sops.env` with `sops` ([secrets runbook](secrets.md)); once Flux applies the change, the generated Secret's new name rolls Grafana. A malformed value, such as a non-numeric chat or topic ID, stops Grafana from starting, so check afterwards that Grafana is up and, within about 10 minutes, that the [Watchdog](#watchdog) is firing again. This alert goes to both topics, so a failure in one topic arrives in the other.
 
 A delivery that keeps failing, even in one topic, also stops the [Watchdog](#watchdog)'s pings, so Grafana Cloud IRM pages 16 to 19 minutes after the first failure. Fix it promptly: until then, IRM sends no second page if the Pi goes down too. A revoked token shows only when Grafana has something to send; the monthly [test](#tests-and-drills) covers the quiet case.
