@@ -19,6 +19,14 @@ scan-history:
 test-secrets:
     pre-commit run --hook-stage manual secrets-selftest
 
+# Plan or apply the Grafana Cloud configuration (action: plan or apply)
+grafana-cloud action:
+    sops exec-env grafana-cloud/secrets.sops.env 'scripts/grafana-cloud/run.sh {{ action }}'
+
+# Test that the Grafana Cloud wrapper prints no private values
+test-grafana-cloud:
+    scripts/grafana-cloud/test.sh
+
 # Install the Ansible collections the playbooks need
 provision-deps:
     cd provision && ansible-galaxy collection install -r requirements.yml
