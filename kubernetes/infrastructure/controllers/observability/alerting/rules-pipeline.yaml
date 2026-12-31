@@ -65,9 +65,16 @@ groups:
               instant: true
               # The labelled counter appears only at the first failure.
               # increase_pure counts that first sample from 0, where increase
-              # can drop it when it is large. Failed webhooks are pings to
+              # can drop it when it is large. After a gap in the samples it also
+              # counts old failures from 0, so a series with the same value as
+              # before the window is left out. Failed webhooks are pings to
               # Grafana Cloud IRM, which notices the missing ones itself.
-              expr: sum by (integration) (increase_pure(grafana_alerting_notifications_failed_total{integration!="webhook"}[10m]))
+              expr: >-
+                sum by (integration) (
+                increase_pure(grafana_alerting_notifications_failed_total{integration!="webhook"}[10m])
+                unless
+                (last_over_time(grafana_alerting_notifications_failed_total{integration!="webhook"}[10m])
+                == last_over_time(grafana_alerting_notifications_failed_total{integration!="webhook"}[1d] offset 10m)))
           - refId: B
             datasourceUid: __expr__
             model:
